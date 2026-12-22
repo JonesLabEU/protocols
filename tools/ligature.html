@@ -280,16 +280,19 @@ function computeSides(CL) {
     if (q0 && q0.bases === false) continue;  // no ticks to face: leave its side where it is
     c.segs.forEach((q, k) => all.push({id, k, s: q}));
   }
-  const Dmax = 2.6 * TH;
+  // A partner has to be close enough to actually pair: on the same midline, or one
+  // lattice row off. Two rows away is another strand passing by, not a partner.
+  const Dmax = 1.25 * TH;
   for (const X of all) {
     if (X.s.pref) continue;
     let best = null, bd = Infinity;
     for (const Y of all) {
-      if (Y === X || dot(X.s.u, Y.s.u) > -0.7) continue;  // near enough to antiparallel to pair with
+      if (Y === X || dot(X.s.u, Y.s.u) > -0.95) continue;  // antiparallel, or no pairing
       const delta = dot(sub(Y.s.A, X.s.A), X.s.nl), ad = Math.abs(delta);
       if (ad > Dmax || ad >= bd) continue;
       const t1 = dot(sub(Y.s.A, X.s.A), X.s.u), t2 = dot(sub(Y.s.B, X.s.A), X.s.u);
-      if (Math.min(Math.max(t1, t2), X.s.l) - Math.max(Math.min(t1, t2), 0) < S * 0.25) continue;
+      const ov = Math.min(Math.max(t1, t2), X.s.l) - Math.max(Math.min(t1, t2), 0);
+      if (ov < X.s.l / 2) continue;  // a run only turns for a partner that covers it
       bd = ad; best = {delta, Y};
     }
     if (!best) continue;

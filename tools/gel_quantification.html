@@ -218,10 +218,30 @@
     }
 
     #prompt {
-      padding: 60px 20px;
+      padding: 120px 20px;
       text-align: center;
       color: #999;
       font-size: 14px;
+      cursor: pointer;
+    }
+
+    #wrap.dragover {
+      outline: 2px dashed #185FA5;
+      outline-offset: -6px;
+      background: #e6eef7;
+    }
+
+    th.lbl-col {
+      cursor: pointer;
+    }
+
+    th.lbl-col:hover {
+      background: #e6e6e6;
+    }
+
+    th.lbl-col.on {
+      color: #E24B4A;
+      box-shadow: inset 0 -2px 0 #E24B4A;
     }
 
     #prompt small {
@@ -255,7 +275,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      width: 36px;
+      width: 40px;
       background: #f0f0f0;
       border: 1px solid #ccc;
       border-left: none;
@@ -268,7 +288,9 @@
     }
 
     #levels-cv {
-      width: 14px;
+      width: 26px;
+      background: white;
+      border: 1px solid #ccc;
       border-radius: 3px;
       cursor: default;
       display: block;
@@ -296,6 +318,15 @@
       pointer-events: all;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
       transform: translateY(-50%);
+    }
+
+    .lvl-handle.gamma {
+      background: #999;
+      height: 6px;
+    }
+
+    .lvl-handle.gamma::after {
+      display: none;
     }
 
     .lvl-handle::after {
@@ -371,7 +402,6 @@
   <h1>Gel Band Quantifier</h1>
 
   <div class='toolbar'>
-    <button onclick="document.getElementById('fi').click()">Load gel</button>
     <input type='file' id='fi' accept='.tif,.tiff,.svg,image/tiff,image/svg+xml' style='display:none'>
     <button onclick='exportSVG()'>Save annotated gel</button>
     <button id='btn-copy' onclick='toggleCopyMode()'>Export region to PNG</button>
@@ -384,7 +414,7 @@
   <div id='gel-area' class='no-levels'>
     <div id='wrap'>
       <div id='prompt'>
-        Load a gel: TIFF (raw image) or SVG (previously annotated).
+        Drop a gel here or click to open: TIFF (raw image) or SVG (previously annotated).
         <small>Double-click on the gel to add a lane; double-click inside a lane to add a band. Drag edges to
           resize.<br>
           Drag empty area to pan. Ctrl+wheel = zoom around cursor. Shift+drag = zoom into region.</small>
@@ -405,6 +435,7 @@
       <canvas id='levels-cv'></canvas>
       <div id='levels-handles'>
         <div id='handle-wp' title='White point'></div>
+        <div id='handle-gm'></div>
         <div id='handle-bp' title='Black point'></div>
       </div>
       <button id='levels-auto-btn' onclick='resetLevels()' title='Auto levels'>A</button>
@@ -450,11 +481,11 @@
     <table>
       <thead>
         <tr>
-          <th>Band</th>
+          <th class='lbl-col' data-mode='band' title='Show band names on gel'>Band</th>
           <th>Raw</th>
           <th>BG</th>
           <th>Net</th>
-          <th>% lane</th>
+          <th class='lbl-col' data-mode='pct' title='Show % lane on gel'>% lane</th>
         </tr>
       </thead>
       <tbody id='rb'></tbody>
@@ -475,11 +506,13 @@
       laneW: 50, wellH: 25, laneY0: 0, laneY1: 100,
       rotation: 0, autoRotation: 0, zoom: 1,
       copyMode: false,
+      labelMode: 'band', // what is shown on bands: 'band' name or 'pct' of lane
       drag: null, profDrag: null,
       regionZoom: null, regionCopy: null,
       filename: null,
       gelBounds: null,
       displayLo: 0, displayHi: 255, // display window, 0-255 matching gray scale
+      gamma: 1,
     };
     let gray = null, W = 0, H = 0;
     let origGray = null, origW = 0, origH = 0;
@@ -496,9 +529,41 @@
 
     // ====== UNIFIED FILE LOADING ======
     $('fi').addEventListener('change', e => {
-      const f = e.target.files[0]; if (!f) return;
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (f) loadFile(f);
+    });
+    $('prompt').addEventListener('click', () => $('fi').click());
+
+    // Drag and drop onto the display area
+    let dragDepth = 0;
+    const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    wrap.addEventListener('dragenter', e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); dragDepth++; wrap.classList.add('dragover');
+    });
+    wrap.addEventListener('dragover', e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    });
+    wrap.addEventListener('dragleave', e => {
+      if (!hasFiles(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) wrap.classList.remove('dragover');
+    });
+    wrap.addEventListener('drop', e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); dragDepth = 0; wrap.classList.remove('dragover');
+      const f = e.dataTransfer.files[0];
+      if (f) loadFile(f);
+    });
+    // Avoid the browser opening a file dropped elsewhere on the page
+    window.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+    window.addEventListener('drop', e => { if (hasFiles(e)) e.preventDefault(); });
+
+    function loadFile(f) {
       const ext = f.name.toLowerCase().match(/\.(svg|tiff?)$/);
-      if (!ext) { showErr('Only TIFF (.tif/.tiff) or SVG (.svg) files supported.'); e.target.value = ''; return; }
+      if (!ext) { showErr('Only TIFF (.tif/.tiff) or SVG (.svg) files supported.'); return; }
       if (ext[1] === 'svg') {
         loadSVG(f);
       } else {
@@ -535,8 +600,7 @@
         };
         r.readAsArrayBuffer(f);
       }
-      e.target.value = '';
-    });
+    }
 
     function finishLoad(id, w, h) {
       // Called from SVG loader which gives us an 8-bit ImageData
@@ -549,7 +613,7 @@
       // Fit the gel window to the image aspect ratio given available page space.
       // Available width = page width minus some margin; cap height at 75vh.
       const maxW = Math.min(document.documentElement.clientWidth - 80, 1400 - 80);
-      const panelW = 36; // levels panel
+      const panelW = 40; // levels panel
       const availW = maxW - panelW - 4; // 4px border
       const maxH = Math.round(window.innerHeight * 0.75);
       // Compute height that fits width, then clamp
@@ -589,41 +653,82 @@
       renderImage(); redraw(); updateUI();
     }
 
-    // ====== DISPLAY LEVELS (vertical dual-handle slider) ======
+    // ====== DISPLAY LEVELS (histogram + black/gamma/white handles) ======
     const levelsCv = $('levels-cv');
     const levelsCtx = levelsCv.getContext('2d');
-    const handleWp = $('handle-wp');   // white point — top (low gray value = bright)
-    const handleBp = $('handle-bp');   // black point — bottom (high gray value = dark)
+    const handleWp = $('handle-wp');   // top handle (displayHi)
+    const handleBp = $('handle-bp');   // bottom handle (displayLo)
+    const handleGm = $('handle-gm');   // gamma (midtone) handle
     handleWp.className = 'lvl-handle';
     handleBp.className = 'lvl-handle';
+    handleGm.className = 'lvl-handle gamma';
 
-    // Convert displayLo/Hi (0-255) to fraction along the slider track (0=top=255, 1=bottom=0)
-    function loToFrac(lo) { return 1 - lo / 255; }   // black point: high lo → near bottom
-    function hiToFrac(hi) { return 1 - hi / 255; }   // white point: high hi → near top
-    function fracToVal(f) { return clamp(Math.round((1 - f) * 255), 0, 255); }
+    // Log position scale: track fraction f (0=top, 1=bottom) maps to v = 256^(1-f) - 1,
+    // so low intensities (background, faint bands) get more of the track.
+    const LOG256 = Math.log(256);
+    function valToFrac(v) { return 1 - Math.log(clamp(v, 0, 255) + 1) / LOG256; }
+    function loToFrac(lo) { return valToFrac(lo); }
+    function hiToFrac(hi) { return valToFrac(hi); }
+    function fracToValF(f) { return clamp(Math.exp((1 - clamp(f, 0, 1)) * LOG256) - 1, 0, 255); }
+    function fracToVal(f) { return Math.round(fracToValF(f)); }
 
-    function drawLevelsGradient() {
+    // Gamma: display t = ((v - lo) / (hi - lo))^gamma. The gamma handle sits at the
+    // input value that maps to 50% output, i.e. t_mid = 0.5^(1/gamma).
+    function gammaMidVal() { return state.displayLo + Math.pow(0.5, 1 / state.gamma) * (state.displayHi - state.displayLo); }
+
+    // Histogram as a cumulative distribution over 0-255 (fine bins), cached per image
+    const HBINS = 4096;
+    let histCdf = null, histSrc = null;
+    function getHistCdf() {
+      if (histSrc === gray && histCdf) return histCdf;
+      const counts = new Float64Array(HBINS);
+      const step = Math.max(1, Math.floor(gray.length / 2e6));
+      for (let i = 0; i < gray.length; i += step) counts[clamp(Math.floor(gray[i] / 256 * HBINS), 0, HBINS - 1)]++;
+      histCdf = new Float64Array(HBINS + 1);
+      for (let i = 0; i < HBINS; i++) histCdf[i + 1] = histCdf[i] + counts[i];
+      histSrc = gray;
+      return histCdf;
+    }
+    function cdfAt(cdf, v) {
+      const x = clamp(v / 256 * HBINS, 0, HBINS);
+      const i = Math.min(HBINS - 1, Math.floor(x));
+      return cdf[i] + (cdf[i + 1] - cdf[i]) * (x - i);
+    }
+
+    function drawLevelsHistogram() {
       const w = levelsCv.width, h = levelsCv.height;
-      const grad = levelsCtx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(1, '#000000');
-      levelsCtx.fillStyle = grad;
+      levelsCtx.fillStyle = 'white';
       levelsCtx.fillRect(0, 0, w, h);
+      if (!gray) return;
+      const cdf = getHistCdf();
+      // Pixel count per track row (row spans a value range), log-scaled bar length
+      const rows = new Float64Array(h);
+      let mx = 0;
+      for (let y = 0; y < h; y++) {
+        const vTop = fracToValF(y / h), vBot = fracToValF((y + 1) / h);
+        rows[y] = Math.log1p(Math.max(0, cdfAt(cdf, vTop) - cdfAt(cdf, vBot)));
+        if (rows[y] > mx) mx = rows[y];
+      }
+      const yHi = hiToFrac(state.displayHi) * h, yLo = loToFrac(state.displayLo) * h;
+      for (let y = 0; y < h; y++) {
+        const len = mx > 0 ? rows[y] / mx * w : 0;
+        levelsCtx.fillStyle = (y >= yHi && y <= yLo) ? '#555' : '#bbb';
+        levelsCtx.fillRect(0, y, len, 1);
+      }
     }
 
     function updateLevelsHandles() {
-      // Use canvas position relative to the handles container for exact alignment
       const panel = $('levels-panel');
-      const handlesEl = $('levels-handles');
       const canvasRect = levelsCv.getBoundingClientRect();
       const panelRect = panel.getBoundingClientRect();
       if (canvasRect.height === 0) return; // not yet laid out
       const trackTop = canvasRect.top - panelRect.top;
       const trackH = canvasRect.height;
-      const wpFrac = hiToFrac(state.displayHi);   // 0=top(white)→255, 1=bottom→0
-      const bpFrac = loToFrac(state.displayLo);
-      handleWp.style.top = (trackTop + wpFrac * trackH) + 'px';
-      handleBp.style.top = (trackTop + bpFrac * trackH) + 'px';
+      handleWp.style.top = (trackTop + hiToFrac(state.displayHi) * trackH) + 'px';
+      handleBp.style.top = (trackTop + loToFrac(state.displayLo) * trackH) + 'px';
+      handleGm.style.top = (trackTop + valToFrac(gammaMidVal()) * trackH) + 'px';
+      handleGm.title = 'Gamma ' + state.gamma.toFixed(2) + ' (double-click to reset)';
+      drawLevelsHistogram();
     }
 
     function initLevelsCanvas() {
@@ -641,9 +746,8 @@
       const padding = parseFloat(getComputedStyle(panel).paddingTop || 6)
         + parseFloat(getComputedStyle(panel).paddingBottom || 4);
       const h = Math.max(30, Math.round(wrapH) - fixedH - padding - 2);
-      levelsCv.width = 14;
+      levelsCv.width = 26;
       levelsCv.height = h;
-      drawLevelsGradient();
       updateLevelsHandles();
     }
 
@@ -651,22 +755,28 @@
     let lvlDrag = null;
     function startLvlDrag(e, which) {
       e.preventDefault();
-      lvlDrag = { which, startY: e.clientY, startLo: state.displayLo, startHi: state.displayHi };
+      lvlDrag = { which, startY: e.clientY, startLo: state.displayLo, startHi: state.displayHi, startMid: gammaMidVal() };
     }
     handleWp.addEventListener('mousedown', e => startLvlDrag(e, 'wp'));
     handleBp.addEventListener('mousedown', e => startLvlDrag(e, 'bp'));
+    handleGm.addEventListener('mousedown', e => startLvlDrag(e, 'gm'));
+    handleGm.addEventListener('dblclick', () => { state.gamma = 1; updateLevelsHandles(); renderImage(); });
 
     window.addEventListener('mousemove', e => {
       if (!lvlDrag) return;
       const trackH = levelsCv.getBoundingClientRect().height || 1;
-      const dy = e.clientY - lvlDrag.startY;
-      const dVal = Math.round(-(dy / trackH) * 255);
+      const df = (e.clientY - lvlDrag.startY) / trackH;
       if (lvlDrag.which === 'wp') {
-        const newHi = clamp(lvlDrag.startHi + dVal, state.displayLo + 1, 255);
+        const newHi = clamp(fracToVal(hiToFrac(lvlDrag.startHi) + df), state.displayLo + 1, 255);
         setLevels(state.displayLo, newHi);
-      } else {
-        const newLo = clamp(lvlDrag.startLo + dVal, 0, state.displayHi - 1);
+      } else if (lvlDrag.which === 'bp') {
+        const newLo = clamp(fracToVal(loToFrac(lvlDrag.startLo) + df), 0, state.displayHi - 1);
         setLevels(newLo, state.displayHi);
+      } else {
+        const v = fracToValF(valToFrac(lvlDrag.startMid) + df);
+        const tMid = clamp((v - state.displayLo) / (state.displayHi - state.displayLo), 0.02, 0.98);
+        state.gamma = clamp(Math.log(0.5) / Math.log(tMid), 0.1, 10);
+        updateLevelsHandles();
       }
       renderImage();
     });
@@ -676,6 +786,7 @@
     // span most of the 0–255 range (> 80% span → assume already calibrated → no stretch).
     function autoLevels() {
       if (!gray) return;
+      state.gamma = 1;
       const sample = gray.length > 100000
         ? Array.from({ length: 10000 }, (_, i) => gray[Math.floor(i * gray.length / 10000)])
         : Array.from(gray);
@@ -911,8 +1022,10 @@
       const id = new ImageData(W, H);
       const lo = state.displayLo, hi = state.displayHi;
       const span = Math.max(hi - lo, 1);
+      const g = state.gamma;
       for (let i = 0; i < gray.length; i++) {
-        const v = clamp(Math.round(255 - ((gray[i] - lo) / span) * 255), 0, 255);
+        const t = clamp((gray[i] - lo) / span, 0, 1);
+        const v = Math.round(255 - (g === 1 ? t : Math.pow(t, g)) * 255);
         id.data[i * 4] = v; id.data[i * 4 + 1] = v; id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255;
       }
       cv.width = W; cv.height = H;
@@ -979,9 +1092,24 @@
       });
     }
 
+    // ====== BAND LABEL TEXT (band name or % lane) ======
+    function bandLabelTexts() {
+      const m = new Map();
+      const pctMode = state.labelMode === 'pct';
+      state.lanes.forEach(L => {
+        if (!pctMode) { L.bands.forEach(B => m.set(B.id, B.label)); return; }
+        const { profile, bg, yOffset } = laneAnalysis(L);
+        const nets = L.bands.map(B => bandVolume(B, profile, bg, yOffset).net);
+        const total = nets.reduce((a, v) => a + v, 0);
+        L.bands.forEach((B, i) => m.set(B.id, (total > 0 ? nets[i] / total * 100 : 0).toFixed(1) + '%'));
+      });
+      return m;
+    }
+
     // ====== SVG ANNOTATIONS ======
     function annotationsString(forExport = false) {
       if (!gray) return '';
+      const texts = bandLabelTexts();
       const selLaneId = forExport ? null : state.selectedLaneId;
       const selBand = forExport ? null : state.selectedBand;
       let s = '';
@@ -1008,7 +1136,7 @@
           const bSel = selBand && selBand.bandId === B.id;
           const bw = bSel ? 3 : 1.8;
           s += `<rect x="${L.x}" y="${B.y}" width="${state.laneW}" height="${B.h}" fill="none" stroke="${COLOR}" stroke-width="${bw}" pointer-events="none"/>`;
-          s += `<text x="${L.x + 3}" y="${B.y + 12}" fill="${COLOR}" font-size="12" font-weight="bold" font-family="sans-serif">${B.label}</text>`;
+          s += `<text x="${L.x + 3}" y="${B.y + 12}" fill="${COLOR}" font-size="12" font-weight="bold" font-family="sans-serif">${texts.get(B.id)}</text>`;
         });
       });
 
@@ -1041,6 +1169,7 @@
       ctx2.fillStyle = COLOR;
       ctx2.textBaseline = 'alphabetic';
       const lh = state.laneY1 - state.laneY0;
+      const texts = bandLabelTexts();
       state.lanes.forEach(L => {
         ctx2.strokeStyle = COLOR;
         ctx2.lineWidth = 1.2;
@@ -1053,7 +1182,7 @@
           ctx2.lineWidth = 1.8;
           ctx2.setLineDash([]);
           ctx2.strokeRect(L.x, B.y, state.laneW, B.h);
-          ctx2.fillText(B.label, L.x + 3, B.y + 12);
+          ctx2.fillText(texts.get(B.id), L.x + 3, B.y + 12);
         });
       });
 
@@ -1624,8 +1753,10 @@
         laneY0: state.laneY0, laneY1: state.laneY1,
         bgMethod: getBgMethod(),
         bgRadius: parseInt($('bg-r').value),
+        labelMode: state.labelMode,
         displayLo: state.displayLo,
         displayHi: state.displayHi,
+        gamma: state.gamma,
         lanes: state.lanes.map(L => ({
           x: L.x,
           bands: L.bands.map(B => ({ y: B.y, h: B.h })),
@@ -1739,6 +1870,7 @@ ${annotationsString(true)}
               const rb = document.querySelector(`input[name="bg"][value="${cfg.bgMethod}"]`);
               if (rb) rb.checked = true;
             }
+            if (cfg.labelMode) setLabelMode(cfg.labelMode);
             if (cfg.bgRadius) { $('bg-r').value = cfg.bgRadius; $('bg-r-val').textContent = cfg.bgRadius; }
             state.lanes = (cfg.lanes || []).map(L => ({
               id: uid(), x: L.x,
@@ -1751,6 +1883,7 @@ ${annotationsString(true)}
             if (cfg.displayLo != null && cfg.displayHi != null) {
               $('levels-panel').style.display = 'flex';
               $('gel-area').classList.remove('no-levels');
+              state.gamma = cfg.gamma || 1;
               setLevels(cfg.displayLo, cfg.displayHi);
               renderImage();
               setTimeout(initLevelsCanvas, 0);
@@ -1822,12 +1955,19 @@ ${annotationsString(true)}
     }
 
     document.querySelectorAll('input[name="bg"]').forEach(rb => {
-      rb.addEventListener('change', () => { updateTable(); updateProfile(); });
+      rb.addEventListener('change', () => { redraw(); updateTable(); updateProfile(); });
     });
     $('bg-r').addEventListener('input', e => {
       $('bg-r-val').textContent = e.target.value;
-      updateTable(); updateProfile();
+      redraw(); updateTable(); updateProfile();
     });
+    function setLabelMode(mode) {
+      state.labelMode = mode;
+      document.querySelectorAll('th.lbl-col').forEach(th => th.classList.toggle('on', th.dataset.mode === mode));
+      redraw();
+    }
+    document.querySelectorAll('th.lbl-col').forEach(th => th.addEventListener('click', () => setLabelMode(th.dataset.mode)));
+    setLabelMode('band');
 
     window.addEventListener('resize', () => updatePopups());
     wrap.addEventListener('scroll', () => updatePopups());
