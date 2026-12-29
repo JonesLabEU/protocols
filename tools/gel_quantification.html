@@ -611,11 +611,15 @@
 
     function setWrapSize(imgW, imgH) {
       // Fit the gel window to the image aspect ratio given available page space.
-      // Available width = page width minus some margin; cap height at 75vh.
+      // Available width = page width minus some margin; cap height at 75% of the
+      // browser window (the top window when embedded, since this iframe's own height
+      // follows its content).
       const maxW = Math.min(document.documentElement.clientWidth - 80, 1400 - 80);
       const panelW = 40; // levels panel
       const availW = maxW - panelW - 4; // 4px border
-      const maxH = Math.round(window.innerHeight * 0.75);
+      let viewH = window.innerHeight;
+      try { viewH = window.top.innerHeight; } catch (e) { }
+      const maxH = Math.round(viewH * 0.75);
       // Compute height that fits width, then clamp
       let h = Math.round((imgH / imgW) * availW);
       // Keep enough height for the levels panel even for wide gels
@@ -1043,6 +1047,7 @@
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       updatePopups();
     }
+    let fitZoom = null; // zoom set by the last fit, to refit on resize if unchanged
     function zoomReset() { zoomFit(); }
     function zoomFit() {
       if (!gray) return;
@@ -1050,6 +1055,7 @@
       const fitW = (wRect.width - 4) / W;
       const fitH = (wRect.height - 4) / H;
       state.zoom = clamp(Math.min(fitW, fitH, 1), ZOOM_MIN, ZOOM_MAX);
+      fitZoom = state.zoom;
       applyZoom();
       // Center image in the viewport
       wrap.scrollLeft = Math.max(0, (W * state.zoom - wRect.width) / 2);
@@ -1970,7 +1976,20 @@ ${annotationsString(true)}
     document.querySelectorAll('th.lbl-col').forEach(th => th.addEventListener('click', () => setLabelMode(th.dataset.mode)));
     setLabelMode('band');
 
-    window.addEventListener('resize', () => updatePopups());
+    // Follow window size changes (e.g. the app expanded to full window and back)
+    let lastViewSize = '';
+    window.addEventListener('resize', () => {
+      updatePopups();
+      if (!gray) return;
+      let viewH = window.innerHeight;
+      try { viewH = window.top.innerHeight; } catch (e) { }
+      const size = document.documentElement.clientWidth + 'x' + viewH;
+      if (size === lastViewSize) return; // height-only changes from content resizing
+      lastViewSize = size;
+      const wasFit = fitZoom !== null && Math.abs(state.zoom - fitZoom) < 1e-9;
+      setWrapSize(W, H);
+      if (wasFit) zoomFit();
+    });
     wrap.addEventListener('scroll', () => updatePopups());
 
     window.addEventListener('keydown', e => {

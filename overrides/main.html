@@ -1,5 +1,62 @@
 {% extends "base.html" %}
 
+{% block extrahead %}
+  {{ super() }}
+  <style>
+    .app-frame-bar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      height: 28px;
+    }
+
+    .app-frame-btn {
+      display: flex;
+      align-items: center;
+      padding: 3px;
+      border: none;
+      background: none;
+      color: var(--md-default-fg-color--light);
+      cursor: pointer;
+    }
+
+    .app-frame-btn:hover {
+      color: var(--md-default-fg-color);
+    }
+
+    .app-frame-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* Expanded: bar and iframe pinned over the whole browser window.
+       !important overrides the inline height set from the app's resize messages. */
+    .app-frame-bar.expanded {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      padding: 0 8px;
+      background: var(--md-default-bg-color);
+    }
+
+    iframe.app-frame-expanded {
+      position: fixed;
+      top: 28px;
+      left: 0;
+      z-index: 1000;
+      width: 100% !important;
+      height: calc(100vh - 28px) !important;
+      background: var(--md-default-bg-color);
+    }
+
+    body.app-frame-open {
+      overflow: hidden;
+    }
+  </style>
+{% endblock %}
+
 {% block scripts %}
   {{ super() }}
   <script>
@@ -8,16 +65,57 @@
       if (event.data && event.data.type === 'resize-iframe') {
         // Find all iframes on the current page
         const iframes = document.getElementsByTagName('iframe');
-        
+
         // Loop through them to find the one matching the source window
         for (let i = 0; i < iframes.length; i++) {
           if (iframes[i].contentWindow === event.source) {
-            // Dynamically adjust its height to match its internal content
+            // Dynamically adjust its height to match its internal content.
+            // While expanded, the CSS above overrides this, so the latest height
+            // is kept for when the app is collapsed again.
             iframes[i].style.height = event.data.height + 'px';
             break;
           }
         }
       }
     });
+
+    // Expand / collapse button for embedded apps (iframes pointing to tools/)
+    (function() {
+      const ICON_EXPAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+      const ICON_COLLAPSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+      let open = null; // { frame, bar, btn } of the expanded app
+
+      function setExpanded(item, on) {
+        item.frame.classList.toggle('app-frame-expanded', on);
+        item.bar.classList.toggle('expanded', on);
+        document.body.classList.toggle('app-frame-open', on);
+        item.btn.innerHTML = on ? ICON_COLLAPSE : ICON_EXPAND;
+        item.btn.title = on ? 'Collapse (Esc)' : 'Expand to full window';
+        open = on ? item : null;
+      }
+
+      document.querySelectorAll('iframe').forEach(function(frame) {
+        if (!/(^|\/)tools\//.test(frame.getAttribute('src') || '')) return;
+        const bar = document.createElement('div');
+        bar.className = 'app-frame-bar';
+        const btn = document.createElement('button');
+        btn.className = 'app-frame-btn';
+        btn.type = 'button';
+        bar.appendChild(btn);
+        // Insert the bar before the iframe; moving the iframe itself would reload it
+        frame.parentNode.insertBefore(bar, frame);
+        const item = { frame: frame, bar: bar, btn: btn };
+        btn.addEventListener('click', function() {
+          if (open && open !== item) setExpanded(open, false);
+          setExpanded(item, open !== item);
+        });
+        setExpanded(item, false);
+      });
+
+      // Esc collapses when focus is on this page (keys inside the app stay with the app)
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && open) setExpanded(open, false);
+      });
+    })();
   </script>
 {% endblock %}
