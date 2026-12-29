@@ -419,8 +419,8 @@
           resize.<br>
           Drag empty area to pan. Ctrl+wheel = zoom around cursor. Shift+drag = zoom into region.</small>
       </div>
-      <canvas id='cv'></canvas>
-      <svg id='svg' xmlns='http://www.w3.org/2000/svg'></svg>
+      <canvas id='cv' style='display:none'></canvas>
+      <svg id='svg' xmlns='http://www.w3.org/2000/svg' style='display:none'></svg>
       <div id='lane-popup' class='popup'>
         <button onclick='duplicateSelectedLane()' title='Duplicate lane'>⎘</button>
         <button onclick='deleteSelectedLane()' title='Delete lane'>×</button>
@@ -618,7 +618,8 @@
       const maxH = Math.round(window.innerHeight * 0.75);
       // Compute height that fits width, then clamp
       let h = Math.round((imgH / imgW) * availW);
-      h = clamp(h, 200, maxH);
+      // Keep enough height for the levels panel even for wide gels
+      h = clamp(h, Math.min(420, maxH), maxH);
       wrap.style.height = h + 'px';
     }
 
