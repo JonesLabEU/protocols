@@ -92,6 +92,8 @@
         item.btn.innerHTML = on ? ICON_COLLAPSE : ICON_EXPAND;
         item.btn.title = on ? 'Collapse (Esc)' : 'Expand to full window';
         open = on ? item : null;
+        // Let the app adapt its layout (e.g. fill the window height)
+        try { item.frame.contentWindow.postMessage({ type: 'app-frame-expanded', expanded: on }, '*'); } catch (e) { }
       }
 
       document.querySelectorAll('iframe').forEach(function(frame) {

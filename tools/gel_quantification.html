@@ -609,7 +609,15 @@
       finishLoadRaw(raw, w, h);
     }
 
+    let frameExpanded = false; // set by the protocols site when the app fills the window
     function setWrapSize(imgW, imgH) {
+      if (frameExpanded) {
+        // Fill the window height below the toolbar
+        const top = wrap.getBoundingClientRect().top + window.scrollY;
+        wrap.style.height = Math.max(300, Math.round(window.innerHeight - top - 12)) + 'px';
+        return;
+      }
+      if (!imgW) { wrap.style.height = ''; return; }
       // Fit the gel window to the image aspect ratio given available page space.
       // Available width = page width minus some margin; cap height at 75% of the
       // browser window (the top window when embedded, since this iframe's own height
@@ -1978,17 +1986,25 @@ ${annotationsString(true)}
 
     // Follow window size changes (e.g. the app expanded to full window and back)
     let lastViewSize = '';
+    function relayout() {
+      const wasFit = fitZoom !== null && Math.abs(state.zoom - fitZoom) < 1e-9;
+      setWrapSize(gray ? W : 0, gray ? H : 0);
+      if (gray && wasFit) zoomFit();
+    }
     window.addEventListener('resize', () => {
       updatePopups();
-      if (!gray) return;
       let viewH = window.innerHeight;
-      try { viewH = window.top.innerHeight; } catch (e) { }
-      const size = document.documentElement.clientWidth + 'x' + viewH;
+      if (!frameExpanded) try { viewH = window.top.innerHeight; } catch (e) { }
+      const size = document.documentElement.clientWidth + 'x' + viewH + (frameExpanded ? 'e' : '');
       if (size === lastViewSize) return; // height-only changes from content resizing
       lastViewSize = size;
-      const wasFit = fitZoom !== null && Math.abs(state.zoom - fitZoom) < 1e-9;
-      setWrapSize(W, H);
-      if (wasFit) zoomFit();
+      relayout();
+    });
+    window.addEventListener('message', e => {
+      if (e.data && e.data.type === 'app-frame-expanded') {
+        frameExpanded = !!e.data.expanded;
+        relayout();
+      }
     });
     wrap.addEventListener('scroll', () => updatePopups());
 
