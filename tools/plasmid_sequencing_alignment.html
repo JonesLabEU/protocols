@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plasmid sequencing alignment</title>
+<script>if (window.parent !== window) document.documentElement.classList.add('embedded');</script>
+<style>
+:root{--bg:#fff;--panel:#f6f7f8;--line:#dfe2e6;--text:#1c2024;--mute:#69707a;--accent:#2563b0;--ref:#383e42;--find:#0b8f8a;--feat:#e4e7eb;--feat2:#cfd5dc;--ts:#c9352d;--ti:#23853f;--td:#c98500;--featline:#a9b0b9;
+--sub:#f9c9c4;--ins:#c5e3c9;--del:#fbe0a6;--warn:#a65a00;
+--c0:#3b7dd8;--c1:#e08a2e;--c2:#2f9e78;--c3:#c2559d;--c4:#8a6fd1;--c5:#b7a11f;--c6:#d2574c;--c7:#4aa3b8;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root:not(.embedded){--bg:#15181c;--panel:#1e2227;--line:#343a42;--text:#e6e8eb;--mute:#98a1ac;--accent:#7db2f0;--ref:#c3c9d0;--find:#43c9c2;--feat:#2e343b;--feat2:#414a54;--ts:#f0776f;--ti:#5cc27a;--td:#eab13c;--featline:#6a737e;--sub:#7a302b;--ins:#25593a;--del:#6b5113;--warn:#f0b060}}
+*{box-sizing:border-box}
+.embedded{color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif}
+main{max-width:1240px;margin:0 auto;padding:20px 24px 60px}
+h1{font-size:18px;font-weight:600;margin:0 0 14px}
+h3{font-size:14px;font-weight:600;margin:30px 0 8px}
+.mute{color:var(--mute)}.warn{color:var(--warn)}
+#work{position:relative;border:1px solid var(--line);border-radius:12px;padding:8px 18px}#work.empty{border:0;padding:0}
+.tw{overflow-x:auto}
+#stage{padding:10px 0 4px}
+.pad{position:relative;flex:1;min-width:0;min-height:40px;display:flex;align-items:center;gap:8px;border-radius:8px}
+.padbtn{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;width:100%;min-height:40px;padding:4px 10px;background:none;border:0;border-radius:8px;text-align:left;cursor:pointer}.padbtn:hover{background:var(--panel)}
+.pad.big .padbtn{flex-direction:column;justify-content:center;min-height:96px;gap:2px;border:1.5px dashed var(--featline);text-align:center}.pad.big .padbtn:hover{border-color:var(--accent)}.pad.big b{font-size:15px;font-weight:600}
+#refSec{margin-bottom:12px}#stage:not([hidden])~#seqSec{margin-top:0}
+.dragging .pad::after{content:attr(data-drop);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--featline);border-radius:8px;background:var(--bg);color:var(--mute)}
+.dragging .pad.over::after{border-color:var(--accent);color:var(--accent);background:var(--panel)}
+.dragging .pad *{pointer-events:none}
+[hidden]{display:none!important}
+button,select{font:inherit;color:inherit}
+select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-weight:600}
+.link{background:none;border:0;padding:4px 0;color:var(--accent);cursor:pointer}.link:hover{text-decoration:underline}
+#controls{display:flex;align-items:center;gap:6px 22px;flex-wrap:wrap;min-height:32px;margin-bottom:10px}#zoomer{margin-left:auto}
+#finder{display:flex;align-items:center;gap:6px;color:var(--mute)}#find{width:170px;font:inherit;color:var(--text);background:none;border:0;border-bottom:1px solid transparent;padding:3px 0}#find::placeholder{color:var(--mute);opacity:1}#find:hover{border-color:var(--line)}#find:focus{outline:0;border-color:var(--accent)}
+#found{white-space:nowrap;font-variant-numeric:tabular-nums}#hitnav{display:inline-flex}
+#minp{color:var(--mute)}#minPart{font:inherit;color:var(--text);width:48px;text-align:right;background:none;border:0;border-bottom:1px solid var(--line);padding:0 2px}#minPart:focus{outline:0;border-color:var(--accent)}
+#stepper{display:flex;align-items:center;gap:2px}#count{min-width:86px;text-align:center;font-variant-numeric:tabular-nums}
+.icon{display:inline-flex;background:none;border:0;border-radius:6px;padding:5px;color:var(--mute);cursor:pointer}.icon:hover{background:var(--panel);color:var(--text)}
+.icon svg,#zoomer svg,#finder svg,.padbtn svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#zoomer{display:flex;align-items:center;gap:8px;color:var(--mute)}
+#zoom{appearance:none;-webkit-appearance:none;width:120px;height:20px;margin:0;background:none;cursor:pointer}
+#zoom::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:var(--featline)}
+#zoom::-moz-range-track{height:2px;border-radius:1px;background:var(--featline)}
+#zoom::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-5px;border-radius:50%;background:var(--text)}
+#zoom::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.under{display:flex;justify-content:space-between;gap:6px 24px;flex-wrap:wrap;min-height:22px;margin:6px 0 14px}
+#info{flex:1 1 300px}
+.err{color:var(--warn)}.err:not(:empty){padding:0 0 8px}
+.name{font:inherit;color:inherit;background:none;border:0;padding:0;width:100%;min-width:130px;text-overflow:ellipsis}.name:focus{outline:0}
+.list td,.list th{padding-top:7px;padding-bottom:7px}.list td:last-child{padding:3px 0;width:28px}
+.list tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent);padding-left:10px;font-weight:600}
+.list td:first-child,.list th:first-child{padding-left:10px}
+
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:500;color:var(--mute);white-space:nowrap}
+th,td{padding:5px 14px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+tr.go{cursor:pointer}tr.go:hover td{background:var(--panel)}tr.sel td{background:var(--panel)}
+.scroll{overflow:auto;max-height:420px}
+code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+td .mono{overflow-wrap:anywhere}
+svg{display:block;width:100%}svg text{fill:var(--text);font-size:11px}svg text.m{fill:var(--mute)}
+.rib{opacity:.28}
+.nt{font:12.5px ui-monospace,Menlo,Consolas,monospace}
+#map{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;outline-offset:3px}#map:active{cursor:grabbing}
+.tri{cursor:pointer}
+.key{display:inline-block;width:11px;height:10px}
+@media(max-width:760px){main{padding:16px 12px}#work{padding:6px 12px}#finder{flex:1 1 100%}#find{flex:1;min-width:0}#zoom{width:110px}.pad:not(.big) .mute{display:none}.list th,.list td{padding-right:10px}.name{min-width:100px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Plasmid sequencing alignment</h1>
+<section id="work">
+<div id="refSec">
+<div class="tw"><table class="list" id="refHead" hidden><thead><tr><th>Reference<th>Length<th>Features<th></tr></thead><tbody id="refRows"></tbody></table></div>
+<div class="pad" id="refPad" data-drop="Drop references here"></div>
+<div class="err" id="refErr" role="alert"></div>
+</div>
+<div id="stage" hidden>
+<div id="controls" hidden>
+<div id="finder"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.200"/><path d="M10.200 10.200L13.500 13.500"/></svg><input type="text" id="find" placeholder="Find sequence or feature" aria-label="Find sequence or feature" spellcheck="false" autocomplete="off"><span id="found" aria-live="polite"></span><span id="hitnav" hidden><button class="icon" id="hprev" aria-label="Previous match" title="Previous match (Shift+Enter)"><svg viewBox="0 0 16 16"><path d="M10 3.500L5.500 8l4.500 4.500"/></svg></button><button class="icon" id="hnext" aria-label="Next match" title="Next match (Enter)"><svg viewBox="0 0 16 16"><path d="M6 3.500L10.500 8L6 12.500"/></svg></button></span></div>
+<div id="stepper"><button class="icon" id="prev" aria-label="Previous difference" title="Previous difference"><svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.500 4.500"/></svg></button><span id="count"></span><button class="icon" id="next" aria-label="Next difference" title="Next difference"><svg viewBox="0 0 16 16"><path d="M6 3.500L10.500 8L6 12.500"/></svg></button></div>
+<label id="zoomer" title="Zoom, from the whole plasmid to single bases"><svg viewBox="0 0 16 16"><path d="M4.500 8h7"/></svg><input type="range" id="zoom" min="0" max="100" step="any" value="0" aria-label="Zoom"><svg viewBox="0 0 16 16"><path d="M4.500 8h7M8 4.500v7"/></svg></label>
+</div>
+<div id="map" tabindex="0" aria-label="Alignment map. Arrow keys pan, plus and minus zoom."></div>
+<div class="under"><div id="info" aria-live="polite"></div><label id="minp" hidden title="Shorter pieces are shown as plain insertions or mismatches, even if they match elsewhere in the reference. 15 to 500 bp.">Smallest rearranged part <input type="number" id="minPart" min="15" max="500" value="20"> bp</label></div>
+</div>
+<div id="seqSec">
+<div class="tw"><table class="list" id="seqs" hidden><thead><tr><th>Target sequence<th>Length<th id="resHead">Result<th>Differences<th>Rotated<th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="pad" id="seqPad" data-drop="Drop target sequences here"></div>
+<div class="err" id="seqErr" role="alert"></div>
+</div>
+<input type="file" id="fileR" multiple hidden><input type="file" id="fileQ" multiple hidden>
+</section>
+<div id="junctions"></div>
+</main>
+<script>
+'use strict';
+/*CORE-START*/
+const J_NEAR = 25;     // cost of a jump of less than SV on the same strand, so that short indels stay indels
+const MIN_MEM = 15;    // shortest exact match used as an anchor
+const SV = 50;         // indels at least this long are shown as junctions
+const MASK = {A:1,C:2,G:4,T:8,U:8,R:5,Y:10,S:6,W:9,K:12,M:3,B:14,D:13,H:11,V:7,N:15};
+const COMP = {A:'T',C:'G',G:'C',T:'A',R:'Y',Y:'R',S:'S',W:'W',K:'M',M:'K',B:'V',V:'B',D:'H',H:'D',N:'N','-':'-'};
+const mod = (a, n) => ((a % n) + n) % n;
+const rc = s => { let o = ''; for (let i = s.length - 1; i >= 0; i--) o += COMP[s[i]] || 'N'; return o; };
+const same = (a, b) => (MASK[a] & MASK[b]) !== 0;
+const clean = s => s.toUpperCase().replace(/U/g, 'T').replace(/[^ACGTRYSWKMBDHVN]/g, '');
+
+function parseSeqs(text, fname) {
+  text = text.replace(/\r\n?/g, '\n');
+  const base = fname.replace(/\.[^.]+$/, '');
+  if (/^\s*LOCUS\s/.test(text)) return text.split(/^\/\/.*$/m).filter(t => /^LOCUS/m.test(t)).map(t => parseGb(t, base)).filter(r => r.seq);
+  if (!text.includes('>')) { const s = clean(text); return s ? [{name: base, seq: s, features: []}] : []; }
+  return text.slice(text.indexOf('>')).split(/^>/m).filter(x => x.trim()).map(x => {
+    const i = x.indexOf('\n');
+    return {name: (i < 0 ? x : x.slice(0, i)).trim().split(/\s+/)[0] || base, seq: i < 0 ? '' : clean(x.slice(i)), features: []};
+  }).filter(r => r.seq);
+}
+function parseGb(t, base) {
+  const locus = t.match(/^LOCUS.*$/m)[0];
+  const oi = t.search(/^ORIGIN/m);
+  const seq = oi < 0 ? '' : clean(t.slice(t.indexOf('\n', oi)));
+  const features = [], fi = t.search(/^FEATURES/m);
+  if (fi >= 0) {
+    let cur = null, qual = null;
+    for (const l of t.slice(t.indexOf('\n', fi) + 1, oi < 0 ? undefined : oi).split('\n')) {
+      const m = l.match(/^ {2,8}(\S+)\s+(\S.*)$/);
+      if (m && !/^ {12}/.test(l)) { cur = {type: m[1], loc: m[2].trim(), q: {}}; qual = null; features.push(cur); continue; }
+      if (!cur) continue;
+      const s = l.trim(), qm = s.match(/^\/([^=\s]+)=?(.*)$/);
+      if (qm) { qual = qm[1]; if (!(qual in cur.q)) cur.q[qual] = qm[2]; else qual = '_'; }
+      else if (qual === null) cur.loc += s;
+      else if (qual !== '_') cur.q[qual] += ' ' + s;
+    }
+  }
+  const out = [];
+  for (const f of features) {
+    if (f.type === 'source') continue;
+    const loc = f.loc.replace(/\s/g, ''), parts = [];
+    for (const m of loc.matchAll(/(\d+)(?:\.\.[<>]?(\d+))?/g)) parts.push([+m[1] - 1, +(m[2] || m[1])]);
+    const p = parts.flatMap(([a, b]) => a < b ? [[a, b]] : [[a, seq.length], [0, b]]).filter(([a, b]) => a >= 0 && a < b && b <= seq.length);
+    if (!p.length) continue;
+    const g = k => (f.q[k] || '').trim().replace(/^"|"$/g, '').trim();
+    out.push({type: f.type, name: g('label') || g('gene') || g('product') || g('note').slice(0, 40) || f.type,
+      parts: p, strand: loc.includes('complement') ? -1 : 1, frame: (+g('codon_start') || 1) - 1});
+  }
+  return {name: locus.split(/\s+/)[1] || base, seq, features: out};
+}
+
+// Maximal exact matches between query and both strands of the reference; diagonals are modular if circular.
+function findMems(Q, Rs, circ, minLen) {
+  const K = 13, L = Rs[0].length, M = Q.length, out = [];
+  if (L < K || M < K) return out;
+  for (let st = 0; st < 2; st++) {
+    const R = Rs[st], idx = new Map(), ext = circ ? R + R.slice(0, K - 1) : R;
+    for (let i = 0; i + K <= ext.length; i++) { const w = ext.substr(i, K), a = idx.get(w); if (a) a.push(i); else idx.set(w, [i]); }
+    const last = new Map();
+    for (let q = 0; q + K <= M; q++) {
+      const w = Q.substr(q, K), hits = idx.get(w);
+      if (!hits || hits.length > 60 || /[^ACGT]/.test(w)) continue;
+      for (const r of hits) {
+        const d = circ ? mod(r - q, L) : r - q, le = last.get(d) || 0;
+        if (le > q) continue;
+        let a = q, s = r, b = q + K, e = r + K;
+        while (a > le && (circ || s > 0) && Q[a - 1] === R[mod(s - 1, L)] && MASK[Q[a - 1]] !== 15) { a--; s--; }
+        while (b < M && (circ || e < L) && Q[b] === R[e % L] && MASK[Q[b]] !== 15) { b++; e++; }
+        last.set(d, b);
+        if (b - a >= minLen) out.push({q: a, s: circ ? mod(s, L) : s, len: b - a, st});
+      }
+    }
+  }
+  return out;
+}
+
+// Best path through the anchors, allowing jumps anywhere on either strand.
+function chain(mems, L, circ, first, end, m) {
+  const J = (m + Math.log2(m + 1)) / 2 - 0.5;   // cost of starting a new part, low enough to pay off for a part of m bp
+  const A = mems.map(x => ({...x, src: x})).sort((a, b) => a.q - b.q || b.len - a.len);
+  if (first) { A.unshift(first); A.push(end); }
+  const n = A.length, score = new Float64Array(n), prev = new Int32Array(n).fill(-1), link = new Array(n);
+  for (let j = 0; j < n; j++) {
+    const b = A[j];
+    let best = first ? (j ? -1e9 : 0) : b.len, bp = -1, bl = null;
+    for (let i = 0; i < j; i++) {
+      const a = A[i], dq = b.q - a.q - a.len;
+      if (score[i] + b.len <= best) continue;
+      const ov = Math.max(0, -dq);
+      let g = null;
+      if (a.st === b.st) { g = (b.s - b.q) - (a.s - a.q); if (circ) { g = mod(g, L); if (g > L / 2) g -= L; } }
+      const cost = g === null ? J : Math.min(J, 1 + (g ? 3 + 2 * Math.log2(Math.abs(g) + 1) : 0) + Math.log2(Math.max(1, Math.min(dq, dq + g) + 1)));
+      if (g !== null && Math.abs(g) < SV) {
+        const t = Math.max(0, -dq, -(dq + g));
+        if (t < b.len || (t === 0 && b.end)) {
+          const v = score[i] + b.len - t - cost;
+          if (v > best) { best = v; bp = i; bl = {t, g, jump: false}; }
+        }
+      }
+      if (ov < b.len || (ov === 0 && b.end)) {
+        const v = score[i] + b.len - ov - (g !== null && Math.abs(g) >= SV ? cost : g === null ? J : Math.max(J, J_NEAR));
+        if (v > best) { best = v; bp = i; bl = {t: ov, g, jump: true}; }
+      }
+    }
+    score[j] = best; prev[j] = bp; link[j] = bl;
+  }
+  if (!n) return [];
+  let k = n - 1;
+  if (!first) for (let i = 0; i < n; i++) if (score[i] > score[k]) k = i;
+  const path = [];
+  for (; k >= 0; k = prev[k]) path.push({...A[k], link: link[k], a0: link[k] ? link[k].t : 0, a1: A[k].len});
+  return path.reverse();
+}
+
+// Chain, then drop parts shorter than the chosen minimum and chain again.
+function chainMin(mems, L, circ, first, end, m) {
+  for (let k = 0; ; k++) {
+    const path = chain(mems, L, circ, first, end, m), runs = [];
+    path.forEach((p, i) => { if (!i || p.link.jump) runs.push([]); runs[runs.length - 1].push(p); });
+    const short = new Set();
+    for (const u of runs.slice(1, -1)) { const z = u[u.length - 1]; if (z.q + z.len - u[0].q < m) u.forEach(p => short.add(p.src)); }
+    if (!short.size || k > 50) return path;
+    mems = mems.filter(x => !short.has(x));
+  }
+}
+
+// Global affine alignment of short stretches between anchors.
+function nw(a, b) {
+  const n = a.length, m = b.length, W = m + 1, O = 6, X = 1, BIG = -1e8;
+  const tb = new Uint8Array((n + 1) * W), H = new Int32Array(W), F = new Int32Array(W).fill(BIG);
+  for (let j = 1; j <= m; j++) { H[j] = -O - (j - 1) * X; tb[j] = 1 | (j > 1 ? 4 : 0); }
+  for (let i = 1; i <= n; i++) {
+    let diag = H[0], E = BIG;
+    H[0] = -O - (i - 1) * X; tb[i * W] = 2 | (i > 1 ? 8 : 0);
+    for (let j = 1; j <= m; j++) {
+      let f = 0;
+      const eo = H[j - 1] - O, ee = E - X; if (ee > eo) { E = ee; f |= 4; } else E = eo;
+      const fo = H[j] - O, fe = F[j] - X; if (fe > fo) { F[j] = fe; f |= 8; } else F[j] = fo;
+      let h = diag + (same(a[i - 1], b[j - 1]) ? 2 : -4);
+      if (E > h) { h = E; f |= 1; }
+      if (F[j] > h) { h = F[j]; f = (f & 12) | 2; }
+      diag = H[j]; H[j] = h; tb[i * W + j] = f;
+    }
+  }
+  let i = n, j = m, x = [], y = [], mode = 0, match = 0, mis = 0, open = 0, ins = 0, del = 0;
+  while (i > 0 || j > 0) {
+    const f = tb[i * W + j];
+    if (mode === 0) { mode = f & 3; if (mode) open++; }
+    if (mode === 0) { i--; j--; x.push(a[i]); y.push(b[j]); same(a[i], b[j]) ? match++ : mis++; }
+    else if (mode === 1) { j--; x.push('-'); y.push(b[j]); ins++; if (!(f & 4)) mode = 0; }
+    else { i--; x.push(a[i]); y.push('-'); del++; if (!(f & 8)) mode = 0; }
+  }
+  return {a: x.reverse().join(''), b: y.reverse().join(''), bad: Math.max(n, m) >= 30 && (2 * match - 4 * mis - 6 * open <= 0 || (ins >= 20 && del >= 20))};
+}
+
+function buildBlocks(path, Q, Rs, circ) {
+  const L = Rs[0].length;
+  const sub = (st, s, e) => { let o = ''; for (let i = s; i < e; i++) o += Rs[st][circ ? mod(i, L) : i]; return o; };
+  const blocks = [];
+  let B = null;
+  const start = p => { B = {st: p.st, q0: p.q + p.a0, s0: p.s + p.a0, a: [], b: [], hom: p.link ? p.link.t : 0, items: 0}; blocks.push(B); };
+  const emit = p => { if (p.a1 > p.a0) { const x = Q.slice(p.q + p.a0, p.q + p.a1); B.a.push(x); B.b.push(x); B.items++; } };
+  path.forEach((p, i) => {
+    if (!i) { start(p); p.u = p.s; return; }
+    const o = path[i - 1];
+    let ok = !p.link.jump;
+    if (ok) {
+      const u = o.u + (p.q - o.q) + p.link.g;   // unrolled reference coordinate
+      let x0 = o.a1, x1 = p.a0;
+      const dq = p.q + x1 - o.q - x0, dr = u + x1 - o.u - x0;
+      if (dq || dr) {
+        if (!(dq === dr && dq <= 2)) { x0 -= Math.min(8, (o.a1 - o.a0) >> 1); x1 += Math.min(8, (p.a1 - p.a0) >> 1); }
+        const n = u + x1 - o.u - x0, m = p.q + x1 - o.q - x0;
+        const r = n * m > 9e6 ? {bad: true} : nw(sub(p.st, o.u + x0, u + x1), Q.slice(o.q + x0, p.q + x1));
+        if (r.bad) ok = false;
+        else { o.a1 = x0; p.a0 = x1; emit(o); B.a.push(r.a); B.b.push(r.b); }
+      } else emit(o);
+      p.u = u;
+    }
+    if (!ok) { emit(o); p.u = p.s; start(p); }
+  });
+  emit(path[path.length - 1]);
+  for (const b of blocks) {
+    b.a = b.a.join(''); b.b = b.b.join('');
+    b.q1 = b.q0 + b.b.replace(/-/g, '').length; b.s1 = b.s0 + b.a.replace(/-/g, '').length;
+  }
+  // Ungapped extension of segment ends into the unassigned query around them.
+  const real = blocks.filter(b => b.q1 > b.q0);
+  real.forEach((b, i) => {
+    const extend = (dir, room) => {
+      let sc = 0, best = 0, n = 0, x = '', y = '';
+      for (let k = 1; k <= room; k++) {
+        const s = dir > 0 ? b.s1 + k - 1 : b.s0 - k, q = dir > 0 ? b.q1 + k - 1 : b.q0 - k;
+        if (!circ && (s < 0 || s >= L)) break;
+        const r = Rs[b.st][mod(s, L)];
+        x += r; y += Q[q];
+        sc += same(r, Q[q]) ? 1 : -3;
+        if (sc > best) { best = sc; n = k; }
+        if (sc < best - 9) break;
+      }
+      if (!n) return;
+      x = x.slice(0, n); y = y.slice(0, n);
+      if (dir > 0) { b.a += x; b.b += y; b.q1 += n; b.s1 += n; }
+      else { const f = s => [...s].reverse().join(''); b.a = f(x) + b.a; b.b = f(y) + b.b; b.q0 -= n; b.s0 -= n; }
+    };
+    extend(-1, b.q0 - (i ? real[i - 1].q1 : 0));
+    extend(1, (i + 1 < real.length ? real[i + 1].q0 : Q.length) - b.q1);
+  });
+  const lastEmpty = blocks[blocks.length - 1].q1 === blocks[blocks.length - 1].q0;
+  // Chance matches at both edges of an insertion claim the same reference bases twice; keep them once.
+  real.forEach((b, i) => {
+    const n = real[i + 1] || (circ && lastEmpty ? real[0] : null);
+    if (!n || n.st !== b.st || (real[i + 1] ? n.q0 : Q.length + n.q0) <= b.q1) return;
+    let d = b.s1 - n.s0; if (circ) d = mod(d, L);
+    if (d < 1 || d > 12 || b.a.length <= d || b.a.slice(-d) !== b.b.slice(-d) || b.a.slice(-d).includes('-')) return;
+    b.a = b.a.slice(0, -d); b.b = b.b.slice(0, -d); b.q1 -= d; b.s1 -= d;
+  });
+  return {blocks: real, closed: !lastEmpty};
+}
+
+// Indels next to repeats have several equivalent positions. Use the one furthest along the reference,
+// but keep a deletion in one piece on one side of position 1 where possible.
+function placeIndels(b, L, circ) {
+  const A = [...b.a], B = [...b.b], n = A.length;
+  let s = b.s0;
+  for (let c = 0; c < n;) {
+    if (A[c] !== '-' && B[c] !== '-') { s++; c++; continue; }
+    const del = B[c] === '-', G = del ? B : A, S = del ? A : B;
+    let e = c; while (e < n && G[e] === '-') e++;
+    const len = e - c;
+    const move = d => {   // slide the gap by one column if the alignment stays equally good
+      const i = d > 0 ? e : c - 1, j = d > 0 ? c : e - 1;
+      if (i < 0 || i >= n || G[i] === '-' || S[i] !== G[i] || S[j] !== S[i]) return false;
+      G[j] = G[i]; G[i] = '-'; c += d; e += d; s += d; return true;
+    };
+    const dir = b.st ? -1 : 1, split = () => del && circ && Math.floor(s / L) !== Math.floor((s + len - 1) / L);
+    let m = 0; while (move(dir)) m++;
+    if (del && circ) {   // start (or end, on the reverse strand) exactly at position 1 if that is one of the options
+      const k = b.st ? mod(-(s + len), L) : mod(s, L);
+      if (k && k <= m) for (let i = 0; i < k; i++) move(-dir);
+    }
+    if (split()) { let k = 0; while (split() && move(-dir)) k++; if (split()) while (k--) move(dir); }
+    if (del) s += len;
+    c = e;
+  }
+  b.a = A.join(''); b.b = B.join('');
+}
+
+// Rotate a circular alignment so that it starts at reference position 1, even if that base is deleted in the sequence.
+function cutAtOrigin(blocks, closed, L, M, rot) {
+  const count = x => x.replace(/-/g, '').length;
+  const make = (b, a, bb, q0, s0, hom) => ({st: b.st, a, b: bb, q0, q1: q0 + count(bb), s0, s1: s0 + count(a), hom});
+  const list = blocks.slice(), whole = closed && list.length === 1;
+  if (closed && !whole) { const f = list.shift(), l = list.pop(); list.push(make(l, l.a + f.a, l.b + f.b, l.q0, l.s0, l.hom)); }
+  const cand = [];
+  list.forEach((b, k) => {
+    if (b.st) return;
+    if (!whole) cand.push({k, c: 0, q: b.q0, s: b.s0, d: mod(b.s0, L), size: b.a.length});
+    for (let c = 0, s = b.s0, q = b.q0; c < b.a.length; c++) {
+      if (b.a[c] !== '-') { if (mod(s, L) === 0) cand.push({k, c, q, s, d: 0, size: b.a.length}); s++; }
+      if (b.b[c] !== '-') q++;
+    }
+  });
+  const far = x => { const p = mod(x.q + rot, M); return Math.min(p, M - p); };
+  cand.sort((x, y) => x.d - y.d || y.size - x.size || far(x) - far(y));
+  const {k, c, q, s} = cand[0], b = list[k], shift = mod(q, M), out = [];
+  if (whole) out.push(make(b, b.a.slice(c) + b.a.slice(0, c), b.b.slice(c) + b.b.slice(0, c), 0, mod(s, L), 0));
+  else {
+    out.push(make(b, b.a.slice(c), b.b.slice(c), 0, mod(s, L), c ? 0 : b.hom));
+    for (let i = 1; i < list.length; i++) { const x = list[(k + i) % list.length]; out.push({...x, q0: mod(x.q0 - shift, M), q1: mod(x.q0 - shift, M) + x.q1 - x.q0}); }
+    if (c) out.push(make(b, b.a.slice(0, c), b.b.slice(0, c), mod(b.q0 - shift, M), b.s0, b.hom));
+  }
+  return {blocks: out, shift, closed: whole || c > 0};
+}
+
+function analyze(ref, qry, circ, minPart = 20) {
+  const R = ref.seq, L = R.length, M = qry.seq.length, Rs = [R, rc(R)];
+  let Q = qry.seq, flipped = false, rot = 0, min = MIN_MEM;
+  const get = () => { let m = findMems(Q, Rs, circ, min); while (m.length > 6000) { min += 5; m = m.filter(x => x.len >= min); } return m; };
+  let mems = get();
+  if (!mems.length) return {none: true, ref, qry, L, M};
+  let path = chain(mems, L, circ, null, null, minPart);
+  const sum = st => path.reduce((t, p) => t + (p.st === st ? p.a1 - p.a0 : 0), 0);
+  if (sum(1) > sum(0)) { Q = rc(Q); flipped = true; mems = get(); path = chain(mems, L, circ, null, null, minPart); }
+  let closed = true, blocks;
+  if (circ) {
+    // Open the circle in the middle of the longest exact match, align, then cut the alignment at reference position 1.
+    const p = path.filter(x => x.st === 0).reduce((a, b) => !a || b.a1 - b.a0 > a.a1 - a.a0 ? b : a, null);
+    const off = (p.a0 + p.a1) >> 1, x = {q: 0, s: mod(p.s + off, L), len: 0, st: 0};
+    rot = mod(p.q + off, M); Q = Q.slice(rot) + Q.slice(0, rot);
+    mems = get(); path = chainMin(mems, L, circ, x, {...x, q: M, end: true}, minPart);
+    const built = buildBlocks(path, Q, Rs, circ);
+    for (const b of built.blocks) placeIndels(b, L, circ);
+    const c = cutAtOrigin(built.blocks, built.closed, L, M, rot);
+    blocks = c.blocks; closed = c.closed; rot = mod(rot + c.shift, M); Q = Q.slice(c.shift) + Q.slice(0, c.shift);
+  } else { blocks = buildBlocks(path, Q, Rs, circ).blocks; for (const b of blocks) placeIndels(b, L, circ); }
+  if (!blocks.length) return {none: true, ref, qry, L, M};
+  const toFile = p => { const x = mod(p + rot, M); return flipped ? M - 1 - x : x; };
+  const plus = (st, s, e) => st ? [L - e, L - s] : [s, e];
+
+  // Cut segments at the reference origin so that every piece has simple coordinates.
+  const pieces = [], variants = [];
+  blocks.forEach((b, bi) => {
+    let s = b.s0, q = b.q0, c0 = 0, ps = s, pq = q, mt = 0;
+    const cut = c => {
+      if (c === c0) return;
+      const base = Math.floor(ps / L) * L, [r0, r1] = plus(b.st, ps - base, s - base);
+      pieces.push({n: pieces.length + 1, bi, st: b.st, q0: pq, q1: q, r0, r1, s0: ps - base, c0, c1: c, id: mt / (c - c0)});
+      c0 = c; ps = s; pq = q; mt = 0;
+    };
+    const len = b.a.length;
+    for (let c = 0; c < len;) {
+      if (circ && s > ps && mod(s, L) === 0) cut(c);
+      const x = b.a[c], y = b.b[c];
+      const kind = x === '-' ? 'I' : y === '-' ? 'D' : !same(x, y) ? 'S' : MASK[x] !== MASK[y] && !'ACGT'.includes(y) ? 'N' : '';
+      if (!kind) { mt++; s++; q++; c++; continue; }
+      let e = c, a = '', z = '';
+      const s1 = s, q1 = q;
+      while (e < len && !(circ && e > c && s > ps && mod(s, L) === 0 && kind !== 'I')) {
+        const X = b.a[e], Y = b.b[e];
+        const k = X === '-' ? 'I' : Y === '-' ? 'D' : !same(X, Y) ? 'S' : MASK[X] !== MASK[Y] && !'ACGT'.includes(Y) ? 'N' : '';
+        if (k !== kind) break;
+        if (X !== '-') { a += X; s++; } if (Y !== '-') { z += Y; q++; }
+        e++;
+      }
+      const base = Math.floor(s1 / L) * L, [r0] = plus(b.st, s1 - base, s - base);
+      const v = {kind, r: mod(r0, L), ref: b.st ? rc(a) : a, alt: b.st ? rc(z) : z, q: q1, qlen: z.length, bi, c, len: e - c, piece: pieces.length + 1};
+      annotate(v, ref, R, L, circ); variants.push(v);
+      c = e;
+    }
+    cut(len);
+  });
+
+  const cov = new Uint16Array(L);
+  for (const p of pieces) for (let i = p.r0; i < p.r1; i++) cov[i]++;
+  const missing = []; let nm = 0;
+  for (let i = 0; i < L; i++) if (!cov[i]) { nm++; const l = missing[missing.length - 1]; if (l && l[1] === i) l[1]++; else missing.push([i, i + 1]); }
+  // Unassigned query.
+  const novel = []; let at = 0;
+  for (const b of blocks) { if (b.q0 > at) novel.push([at, b.q0]); at = b.q1; }
+  if (at < M) novel.push([at, M]);
+
+  const junctions = [], nb = blocks.length, fileEnd = mod(-rot, M);
+  const add = (x, y, wrap) => {
+    const u = y.q0 + (wrap ? M : 0) - x.q1, j = {q: x.q1, u, hom: u === 0 ? y.hom : 0};
+    const pos = (st, s) => { const p = circ ? mod(s, L) : s; return st ? L - 1 - p : p; };
+    j.from = pos(x.st, x.s1 - 1); j.to = pos(y.st, y.s0); j.fs = x.st; j.ts = y.st;
+    j.ins = u > 0 ? (Q + Q).slice(x.q1, x.q1 + u) : '';
+    if (x.st !== y.st) { j.type = 'Inversion breakpoint'; }
+    else {
+      let d = y.s0 - x.s1; if (circ) { d = mod(d, L); if (d > L / 2) d -= L; }
+      j.d = d;
+      if (d > 0) {
+        let gone = 0; for (let k = 0; k < d; k++) if (!cov[pos(x.st, x.s1 + k)]) gone++;
+        j.type = gone > d / 2 ? `Deletion of ${fmt(d)} bp` : `Skips ${fmt(d)} bp (present elsewhere)`;
+        if (gone <= d / 2) j.skip = true;
+      } else j.type = d < 0 ? `Goes back ${fmt(-d)} bp (duplication or reordering)` : 'Contiguous';
+      if (d === 0 && u > 0) j.type = `Insertion of ${fmt(u)} bp`;
+      else if (d > 0 && u >= 20 && !j.skip) j.type = `${fmt(d)} bp replaced by ${fmt(u)} bp`;
+    }
+    if (circ) { const z = mod(fileEnd - j.q, M); j.atEnds = z <= u + 30 || z >= M - 30; }
+    junctions.push(j);
+  };
+  for (let i = 1; i < nb; i++) add(blocks[i - 1], blocks[i], false);
+  if (circ && (!closed || at < M)) add(blocks[nb - 1], blocks[0], true);
+
+  if (junctions.length === 1 && junctions[0].d < 0) junctions[0].type = `Duplication of ${fmt(-junctions[0].d)} bp`;
+  const span = blocks.reduce((t, b) => t + b.s1 - b.s0, 0), nov = novel.reduce((t, [a, b]) => t + b - a, 0);
+  const copies = span / L, x = copies.toFixed(2);
+  let title, level;
+  if (!junctions.length) {
+    const n = Math.round(copies);
+    title = circ && n >= 2 && Math.abs(copies - n) < 0.02 ? `Concatemer: ${n} head-to-tail copies` : circ && copies > 1.02 ? `Concatemer, ${x} copies` :
+      nm > 0.02 * L ? `Covers ${(100 * (1 - nm / L)).toFixed(0)}% of the reference, no rearrangements` : 'Monomer, no rearrangements';
+    level = title.startsWith('Mono') ? 0 : 1;
+  } else {
+    level = 2;
+    title = junctions.length === 1 ? junctions[0].type : nb === 3 && blocks[1].st && !blocks[2].st && junctions.length === 2 ? `Inversion of ${fmt(blocks[1].q1 - blocks[1].q0)} bp` : `Rearranged: ${junctions.length} junctions`;
+    if (copies > 1.5) title = `Concatemer (about ${copies.toFixed(1)} copies) with ${junctions.length} junction${junctions.length > 1 ? 's' : ''}`;
+  }
+  if (nov > M / 2) title = `Mostly unrelated: ${(100 * nov / M).toFixed(0)}% of the sequence does not match the reference`;
+  return {ref, qry, circ, L, M, Q, flipped, rot, blocks, pieces, variants, junctions, novel, missing, nm, nov, copies, title, level, toFile, closed};
+}
+const cut = (s, n) => s.length > n ? s.slice(0, n) + '...' : s;
+const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+const AA = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG';
+const tr = c => { const i = [...c].map(x => 'TCAG'.indexOf(x)); return i.length < 3 || i.some(x => x < 0) ? 'X' : AA[i[0] * 16 + i[1] * 4 + i[2]]; };
+function cdsMap(f, R) {
+  if (f.map) return f;
+  const pos = []; for (const [a, b] of f.parts) for (let i = a; i < b; i++) pos.push(i);
+  if (f.strand < 0) pos.reverse();
+  f.pos = pos.slice(f.frame); f.map = new Map(f.pos.map((p, i) => [p, i]));
+  f.cds = f.pos.map(p => f.strand < 0 ? COMP[R[p]] : R[p]);
+  return f;
+}
+function annotate(v, ref, R, L, circ) {
+  const n = v.ref.length, at = i => circ ? R[mod(i, L)] : R[i] || '-';
+  v.flags = [];
+  if (v.kind === 'I' || v.kind === 'D') {
+    const s = v.ref || v.alt;
+    if (/^(.)\1*$/.test(s)) {
+      let a = v.r, b = v.r; while (at(a - 1) === s[0] && b - a < 200) a--; while (at(b) === s[0] && b - a < 200) b++;
+      if (b - a >= 4) v.flags.push(`${b - a}x${s[0]} homopolymer`);
+    }
+  }
+  let w = ''; for (let i = v.r - 4; i < v.r + n + 4; i++) w += at(i);
+  if (n <= 2 && v.alt.length <= 2) {
+    const hit = re => { for (const m of w.matchAll(re)) if (m.index < 4 + Math.max(n, 1) && m.index + m[0].length > 4) return true; return false; };
+    if (hit(/CC[AT]GG/g)) v.flags.push('Dcm site'); if (hit(/GATC/g)) v.flags.push('Dam site');
+  }
+  v.feat = []; v.effect = [];
+  for (const f of ref.features) {
+    const inside = f.parts.some(([a, b]) => n ? v.r < b && v.r + n > a : v.r > a && v.r < b);
+    if (!inside) continue;
+    v.feat.push(f.name);
+    if (f.type !== 'CDS') continue;
+    cdsMap(f, R);
+    const idx = []; for (let i = 0; i < Math.max(n, 1); i++) { const k = f.map.get(v.r + i); if (k !== undefined) idx.push(k); }
+    if (!idx.length) continue;
+    const c = Math.floor(Math.min(...idx) / 3), cod = (s, k) => tr(s.slice(k * 3, k * 3 + 3).join(''));
+    if (v.kind === 'S') {
+      const m = f.cds.slice(); for (let i = 0; i < n; i++) { const k = f.map.get(v.r + i); if (k !== undefined) m[k] = f.strand < 0 ? COMP[v.alt[i]] : v.alt[i]; }
+      const ch = []; let e = Math.floor(Math.max(...idx) / 3);
+      for (let k = c; k <= e; k++) { const p = cod(f.cds, k), q = cod(m, k); ch.push(p === q ? `${p}${k + 1} silent` : `${p}${k + 1}${q}`); }
+      v.effect.push(ch.join(', '));
+    } else if (v.kind !== 'N') { const d = v.kind === 'I' ? v.alt.length : idx.length; v.effect.push(d % 3 ? `frameshift at ${cod(f.cds, c)}${c + 1}` : `in-frame, ${d / 3} aa`); }
+  }
+}
+/*CORE-END*/
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const col = n => `var(--c${(n - 1) % 8})`;
+let minPart = 20, refs = [], refI = 0, samples = [], cur = 0, pasted = 0;
+const theRef = () => refs[refI], current = () => { const s = samples[cur]; return s && s.r && !s.r.none ? s.r : null; };
+
+function check(text, name) {
+  if (!/>|^\s*LOCUS\s/.test(text)) {
+    const t = text.replace(/[\s\d*\/-]/g, '');
+    if (!t || t.replace(/[^ACGTUNRYSWKMBDHV]/gi, '').length < t.length) return [];
+  }
+  return parseSeqs(text, name);
+}
+function fail(isRef, msg) { $(isRef ? 'refErr' : 'seqErr').textContent = msg; }
+async function addFiles(files, isRef) {
+  const recs = [], bad = [];
+  for (const f of files) {
+    const p = check(await f.text(), f.name);
+    if (!p.length) bad.push(f.name);
+    if (p.length === 1 && !isRef) p[0].name = f.name.replace(/\.[^.]+$/, '');
+    recs.push(...p);
+  }
+  accept(recs, isRef);
+  if (bad.length) fail(isRef, `No DNA sequence found in ${bad.join(', ')}. Use FASTA or GenBank text files.`);
+}
+function addText(text, isRef) {
+  if (!text.trim()) return false;
+  const recs = check(text, isRef ? 'Reference' : `Target ${pasted + 1}`);
+  if (!recs.length) { fail(isRef, 'That does not look like a DNA sequence, FASTA or GenBank record.'); return false; }
+  if (!isRef && recs.length === 1 && !/^\s*(>|LOCUS)/.test(text)) pasted++;
+  accept(recs, isRef); return true;
+}
+function accept(recs, isRef) {
+  fail(isRef, '');
+  if (!recs.length) return;
+  if (isRef) { refI = refs.length; refs.push(...recs); samples.forEach(align); }
+  else { cur = samples.length; samples.push(...recs.map(q => align({q}))); }
+  render();
+}
+function align(s) {
+  const ref = theRef();
+  s.r = null; if (!ref) return s;
+  s.done = s.done || new Map();   // one result per reference, so switching back is instant
+  if (!s.done.has(ref)) {
+    let r; try { r = analyze(ref, s.q, true, minPart); } catch (e) { console.error(e); r = {none: true, error: true}; }
+    s.done.set(ref, r);
+  }
+  s.r = s.done.get(ref);
+  return s;
+}
+
+const PLUS = '<svg viewBox="0 0 16 16"><path d="M3.500 8h9M8 3.500v9"/></svg>';
+function pad(id, n, title, add, hint) {
+  $(id).classList.toggle('big', !n);
+  $(id).innerHTML = `<button class="padbtn" data-open>` + (n ? `${PLUS}${add} <span class="mute">${hint}</span>` : `<b>${title}</b><span class="mute">Click to choose files, drop them here, or paste</span><span class="mute">FASTA, GenBank or plain sequence</span>`) + '</button>';
+}
+// keep: the table whose name field is being edited, which must not be rebuilt
+function render(keep) {
+  const ref = theRef(), r = current();
+  $('work').classList.toggle('empty', !refs.length && !samples.length);
+  $('stage').hidden = !ref;
+  pad('refPad', refs.length, 'Reference', 'Add reference', 'click to choose files, drop here, or paste with the pointer here');
+  pad('seqPad', samples.length, 'Target sequence', 'Add target sequence', 'click to choose files, drop here, or paste anywhere');
+  const mark = (id, k) => $(id).querySelectorAll('tr').forEach((t, i) => t.classList.toggle('sel', i === k));
+  if (keep === 'refs') mark('refRows', refI); else refTable();
+  if (keep === 'seqs') mark('rows', cur); else table();
+  sel = -1; $('info').textContent = '';
+  $('controls').hidden = !r; $('minp').hidden = !samples.length; hits = []; hit = -1;
+  $('junctions').innerHTML = '';
+  if (!r) { unbindMap(); if (ref) drawShell(ref, samples[cur]); return; }
+  if (!r.cols) layout(r);
+  view = {c: 0, n: r.C};
+  const nv = r.variants.length;
+  $('stepper').hidden = !nv; steps(r);
+  drawMap(r); bindMap(r); search();
+  if (r.junctions.length) {
+    $('junctions').innerHTML = `<h3>Junctions</h3><div class="scroll"><table><tr><th>Sequence position<th>What happens<th>Reference, left side<th>Reference, right side<th>At the join</tr>` + r.junctions.map((j, i) =>
+      `<tr class="go" data-j="${i}" tabindex="0"><td>${fmt(j.q)}<td>${esc(j.type)}${j.atEnds ? '<div class="warn">At the ends of the FASTA record: could be a linear molecule or an assembly artifact</div>' : ''}<td>${fmt(j.from + 1)} (${j.fs ? '-' : '+'})<td>${fmt(j.to + 1)} (${j.ts ? '-' : '+'})<td>` +
+      (j.u > 0 ? `${fmt(j.u)} bp extra <span class="mono">${cut(j.ins, 24)}</span> <button class="link" data-ins="${i}">Copy</button>` : j.hom ? `${j.hom} bp shared <span class="mono">${cut(r.Q.slice(j.q - j.hom, j.q), 24)}</span>` : 'blunt') + '</tr>').join('') + '</table></div>';
+    $('junctions').querySelectorAll('[data-ins]').forEach(b => b.onclick = e => { e.stopPropagation(); copy(r.junctions[b.dataset.ins].ins, b); });
+    $('junctions').querySelectorAll('tr[data-j]').forEach(t => {
+      const f = () => { const q = r.junctions[t.dataset.j].q; toBases(r, q >= r.M ? r.C : r.colQ[q]); $('map').scrollIntoView({block: 'nearest'}); };
+      t.onclick = f; t.onkeydown = e => { if (e.key === 'Enter' && e.target === t) f(); };
+    });
+  }
+}
+const row = (i, on, name, cells) => `<tr class="go ${on ? 'sel' : ''}" data-i="${i}" tabindex="0"${on ? ' aria-selected="true"' : ''}><td><input class="name" value="${esc(name)}" aria-label="Name" spellcheck="false">${cells.map(c => `<td>${c}`).join('')}` +
+  `<td><button class="icon x" aria-label="Remove ${esc(name)}" title="Remove"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7m0-7l-7 7"/></svg></button></tr>`;
+function bindRows(id, {active, select, rename, remove}) {
+  $(id).querySelectorAll('tr').forEach((t, i) => {
+    const n = t.querySelector('input'), go = keep => { if (i !== active()) select(i, keep); };
+    t.onclick = e => { if (!e.target.closest('input,button')) go(); };
+    t.onkeydown = e => { if (e.key === 'Enter' && e.target === t) go(); };
+    n.onkeydown = e => { if (e.key === 'Enter') n.blur(); };
+    n.onfocus = () => go(true);
+    n.onchange = () => { n.value = rename(i, n.value.trim()); };
+    t.querySelector('.x').onclick = () => remove(i);
+  });
+}
+const after = (k, i, n) => k > i || k === n ? Math.max(0, k - 1) : k;   // selected row after removing row i, n rows left
+function refTable() {
+  $('refHead').hidden = !refs.length;
+  $('refRows').innerHTML = refs.map((x, i) => row(i, i === refI, x.name, [`${fmt(x.seq.length)}`, x.features.length || '<span class="mute">none</span>'])).join('');
+  bindRows('refRows', {active: () => refI, select: (i, keep) => { refI = i; samples.forEach(align); render(keep && 'refs'); },
+    rename: (i, v) => { if (v) refs[i].name = v; table(); return refs[i].name; },
+    remove: i => { samples.forEach(s => s.done && s.done.delete(refs[i])); refs.splice(i, 1); refI = after(refI, i, refs.length); samples.forEach(align); render(); }});
+}
+function table() {
+  $('seqs').hidden = !samples.length;
+  $('resHead').textContent = refs.length > 1 ? `Result against ${cut(theRef().name, 30)}` : 'Result';
+  $('rows').innerHTML = samples.map(({q, r}, i) => {
+    const ok = r && !r.none;
+    return row(i, i === cur, q.name, [fmt(q.seq.length),
+      ok ? esc(r.title) : !r ? '<span class="mute">needs a reference</span>' : r.error ? '<span class="warn">Alignment failed</span>' : '<span class="warn">No similarity to the reference</span>',
+      ok ? r.variants.length : '',
+      !ok ? '' : (r.rot ? `starts at base ${fmt(r.toFile(0) + 1)}` : r.flipped ? '' : '<span class="mute">no</span>') + (r.flipped ? `${r.rot ? ', ' : ''}reverse-complemented` : '')]);
+  }).join('');
+  bindRows('rows', {active: () => cur, select: (i, keep) => { cur = i; render(keep && 'seqs'); },
+    rename: (i, v) => { if (v) samples[i].q.name = v; return samples[i].q.name; },
+    remove: i => { samples.splice(i, 1); cur = after(cur, i, samples.length); render(); }});
+}
+function steps(r) { const n = r.variants.length; $('count').textContent = sel < 0 ? `${n} difference${n === 1 ? '' : 's'}` : `${sel + 1} of ${n}`; }
+const pct = x => x === 1 ? '100%' : (Math.floor(x * 1e4) / 100).toFixed(2) + '%';
+function describe(v, html) {
+  const m = s => html ? `<span class="mono">${cut(s, 40)}</span>` : cut(s, 20), n = s => s.length > 3 ? ` (${s.length} bp)` : '';
+  return v.kind === 'I' ? `insertion of ${m(v.alt)}${n(v.alt)} after reference ${fmt(v.r)}` : v.kind === 'D' ? `deletion of ${m(v.ref)}${n(v.ref)} at reference ${fmt(v.r + 1)}` :
+    `${v.kind === 'N' ? 'ambiguous base, ' : ''}${m(v.ref)} to ${m(v.alt)} at reference ${fmt(v.r + 1)}`;
+}
+function copy(t, b) {
+  const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select();
+  const ok = document.execCommand('copy'); a.remove(); b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => b.textContent = 'Copy', 1500);
+}
+function ticks(max, n) { const raw = max / n, p = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 5, 10].map(k => k * p).find(s => s >= raw), o = []; for (let i = 0; i <= max; i += Math.max(1, st)) o.push(i); return o; }
+const step = raw => { if (raw <= 10) return 10; const p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map(k => k * p).find(s => s >= raw); };
+
+/*LAYOUT-START*/
+// One column per aligned base, in sequence order, so reference and sequence line up at any zoom.
+function layout(r) {
+  let A = [], B = [], g = 0, at = 0;
+  const gap = q => { if (q > at) { A.push(' '.repeat(q - at)); B.push(r.Q.slice(at, q)); g += q - at; } };
+  // If position 1 lies in a large deletion, still show the reference from position 1.
+  const f0 = r.pieces[0]; r.lead = r.circ && !f0.st && !f0.q0 ? f0.r0 : 0;
+  if (r.lead) { A.push(r.ref.seq.slice(0, r.lead)); B.push('-'.repeat(r.lead)); g = r.lead; }
+  r.blocks.forEach((b, bi) => {
+    gap(b.q0);
+    for (const p of r.pieces) if (p.bi === bi) { p.g0 = g + p.c0; p.g1 = g + p.c1; }
+    for (const v of r.variants) if (v.bi === bi) v.g = g + v.c;
+    A.push(b.a); B.push(b.b); g += b.a.length; at = b.q1;
+  });
+  gap(r.M);
+  A = A.join(''); B = B.join('');
+  const C = A.length, qc = new Int32Array(C + 1), sc = new Int32Array(C + 1), colQ = new Int32Array(r.M + 1), colS = [];
+  for (let c = 0; c < C; c++) {
+    if (B[c] !== '-') { colQ[qc[c]] = c; qc[c + 1] = qc[c] + 1; } else qc[c + 1] = qc[c];
+    if (A[c] !== '-' && A[c] !== ' ') { colS.push(c); sc[c + 1] = sc[c] + 1; } else sc[c + 1] = sc[c];
+  }
+  colQ[r.M] = C;
+  Object.assign(r, {A, B, C, qc, sc, colQ, colS, cols: true});
+  // How far each indel could slide without changing how well it fits (its position is then ambiguous).
+  const c0 = r.pieces[0].g0, wrap = c => r.closed && r.circ ? mod(c - c0, C - c0) + c0 : c;
+  for (const v of r.variants) {
+    v.eqL = v.eqR = 0; v.note = '';
+    if (v.kind !== 'I' && v.kind !== 'D') continue;
+    const S = v.kind === 'D' ? A : B, ps = r.pieces.filter(p => p.bi === v.bi), lo = r.closed && r.circ ? -1e9 : ps[0].g0, hi = r.closed && r.circ ? 1e9 : ps[ps.length - 1].g1;
+    const jl = r.closed && r.circ && r.junctions.length ? [ps[0].g0, ps[ps.length - 1].g1] : null;   // stop at junctions inside the circle
+    const ok = c => c >= lo && c < hi && (!jl || (wrap(c) >= jl[0] && wrap(c) < jl[1]) || (c < c0 && v.bi === 0) || (c >= C && v.bi === r.blocks.length - 1));
+    const lim = Math.min(500, C - v.len - 1);
+    while (v.eqL < lim) { const i = v.g - 1 - v.eqL, j = v.g + v.len - 1 - v.eqL, x = wrap(i); if (!ok(i) || A[x] !== B[x] || S[wrap(j)] !== S[x]) break; v.eqL++; }
+    while (v.eqL + v.eqR < lim) { const i = v.g + v.len + v.eqR, j = v.g + v.eqR, x = wrap(i); if (!ok(i) || A[x] !== B[x] || S[wrap(j)] !== S[x]) break; v.eqR++; }
+    if (v.eqL + v.eqR) {
+      const st = r.blocks[v.bi].st, [lf, rt] = st ? [v.eqR, v.eqL] : [v.eqL, v.eqR], n = v.ref.length, p = k => fmt(mod(k, r.L) + 1);
+      v.note = n ? `deleting any ${n} bp within reference ${p(v.r - lf)}..${p(v.r + n + rt - 1)} gives this same sequence` : `an equivalent insertion fits anywhere in reference ${p(v.r - lf)}..${p(v.r + rt - 1)}`;
+    }
+    // Column ranges the error bar covers, split where the circle is cut.
+    const a = v.g - v.eqL, b = v.g + v.len + v.eqR; v.range = [];
+    if (a < c0) v.range.push([wrap(a), C]); v.range.push([Math.max(c0, a), Math.min(C, b)]); if (b > C) v.range.push([c0, wrap(b)]);
+  }
+  // Features with the same range (gene + CDS) are drawn once.
+  const seen = new Map();
+  for (const f of r.ref.features) for (const [a, b] of f.parts) {
+    const k = `${a}_${b}_${f.strand}`, o = seen.get(k), nm = `${f.name} (${f.type})`;
+    if (o) { if (!o.tip.includes(nm)) o.tip.push(nm); if (f.type === 'CDS') o.name = f.name; } else seen.set(k, {a, b, d: f.strand, name: f.name, tip: [nm]});
+  }
+  r.rf = [...seen.values()]; r.qf = [];
+  for (const f of r.rf) for (const p of r.pieces) {
+    const s = Math.max(f.a, p.r0), e = Math.min(f.b, p.r1); if (s >= e) continue;
+    const o = sc[p.g0], [x, y] = p.st ? [p.r1 - e, p.r1 - s] : [s - p.r0, e - p.r0];
+    r.qf.push({src: f, a: colS[o + x], b: colS[o + y - 1] + 1, d: p.st ? -f.d : f.d, name: f.name, tip: e - s < f.b - f.a ? [...f.tip, `${fmt(e - s)} of ${fmt(f.b - f.a)} bp`] : f.tip});
+  }
+}
+const refEdge = (r, p, c) => { const n = r.sc[c] - r.sc[p.g0]; return p.st ? p.r1 - n : p.r0 + n; };
+/*LAYOUT-END*/
+
+// Search: feature names, or a sequence (IUPAC codes allowed) on both strands of the sequence and the reference.
+let hits = [], hit = -1;
+function refSpan(r, g0, g1) {
+  const p = r.pieces.find(p => g0 >= p.g0 && g0 < p.g1), q = r.pieces.find(p => g1 > p.g0 && g1 <= p.g1);
+  if (!p || !q) return '';
+  const a = refEdge(r, p, g0), b = refEdge(r, q, g1), [x, y] = p.st ? [b, a] : [a, b];
+  return y > x || p !== q ? `reference ${fmt(x + 1)}..${fmt(y)}` : '';
+}
+function find(r, text) {
+  const t = text.trim(), out = [], add = h => { if (out.length < 2000) out.push(h); };
+  if (!t) return out;
+  const low = t.toLowerCase(), names = r.rf.filter(f => f.tip.some(n => n.toLowerCase().includes(low)));
+  for (const f of names) {
+    const on = r.qf.filter(q => q.src === f);
+    for (const q of on) add({g0: q.a, g1: q.b, text: `${q.name}, ${refSpan(r, q.a, q.b) || 'in the sequence'}`});
+    if (!on.length) add({r0: f.a, r1: f.b, text: `${f.name}, reference ${fmt(f.a + 1)}..${fmt(f.b)}: missing from the sequence`});
+  }
+  const s = t.toUpperCase().replace(/[\s\d]/g, '').replace(/U/g, 'T');
+  if (s.length < 4 || /[^ACGTRYSWKMBDHVN]/.test(s) || !/[^N]/.test(s)) return out;
+  const re = x => new RegExp('(?=' + [...x].map(c => { const o = [...'ACGT'].filter(b => MASK[b] & MASK[c]); return o.length > 1 ? `[${o.join('')}]` : o[0]; }).join('') + ')', 'g');
+  const both = s === rc(s) ? [[s, '']] : [[s, ' (+)'], [rc(s), ' (-)']], n = s.length, at = new Map();
+  const mark = (g0, g1, sd, where) => { const k = `${g0}_${g1}_${sd}`, o = at.get(k); if (o) o[where] = 1; else at.set(k, {g0, g1, sd, [where]: 1}); };
+  let refSeen = false;
+  const refs = r.A.replace(/[- ]/g, '');
+  for (const [x, sd] of both) {
+    for (const m of (r.Q + r.Q.slice(0, n - 1)).matchAll(re(x))) mark(r.colQ[m.index], m.index + n > r.M ? r.C : r.colQ[m.index + n - 1] + 1, sd, 'seq');
+    r.blocks.forEach((b, bi) => {
+      const ps = r.pieces.filter(p => p.bi === bi), o = r.sc[ps[0].g0], e = r.sc[ps[ps.length - 1].g1];
+      for (const m of refs.slice(o, e).matchAll(re(x))) { mark(r.colS[o + m.index], r.colS[o + m.index + n - 1] + 1, sd, 'ref'); }
+    });
+    for (const m of (r.ref.seq + r.ref.seq.slice(0, n - 1)).matchAll(re(x))) {
+      const a = m.index; let gone = true;
+      for (const p of r.pieces) if (a + n <= p.r1 && a >= p.r0 || (a + n > r.L && (p.r1 === r.L || p.r0 === 0) && r.circ && r.pieces.some(q => q.r1 === r.L) && r.pieces.some(q => q.r0 === 0))) gone = false;
+      if (gone) add({r0: a, r1: Math.min(r.L, a + n), text: `Reference ${fmt(a + 1)}..${fmt(mod(a + n - 1, r.L) + 1)}${sd}: not intact in the sequence`});
+    }
+  }
+  for (const h of [...at.values()].sort((a, b) => a.g0 - b.g0)) {
+    const pos = refSpan(r, h.g0, h.g1);
+    add({g0: h.g0, g1: h.g1, text: `${cut(s, 30)}${h.sd}` + (h.ref ? `, ${pos}` : '') + (h.seq ? `, sequence ${fmt(r.qc[h.g0] + 1)}..${fmt(mod(r.qc[h.g0] + n - 1, r.M) + 1)}` : '') + (h.ref && !h.seq ? ', only in the reference' : h.seq && !h.ref ? ', only in the sequence' : '')});
+  }
+  return out;
+}
+function search() {
+  const r = current(); hit = -1; hits = r ? find(r, $('find').value) : [];
+  $('found').textContent = !$('find').value.trim() ? '' : hits.length ? `${hits.length} found` : 'none';
+  $('hitnav').hidden = !hits.length;
+  if ($('find').value.trim()) $('info').textContent = '';
+  if (r) setView(r, view.c, view.n);
+}
+function goHit(d) {
+  const r = current(); if (!r || !hits.length) return;
+  hit = mod(hit < 0 && d < 0 ? -1 : hit + d, hits.length);
+  const h = hits[hit]; $('found').textContent = `${hit + 1} of ${hits.length}`; $('info').textContent = h.text;
+  if (h.g0 === undefined) setView(r, 0, r.C);
+  else { const n = Math.max(mapW() / 11, (h.g1 - h.g0) * 1.3); setView(r, (h.g0 + h.g1 - n) / 2, n); }
+}
+
+let view = {c: 0, n: 1}, sel = -1, queued = false;
+const GUT = 30, MAXW = 16, BASEW = 7.5;
+const mapW = () => Math.max(280, $('map').clientWidth) - GUT - 6;
+function setView(r, c, n) {
+  n = Math.min(r.C, Math.max(Math.min(r.C, mapW() / MAXW), n));
+  view = {c: Math.min(r.C - n, Math.max(0, c)), n};
+  if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; const q = current(); if (q && q.cols) drawMap(q); }); }
+}
+const zoom = (r, f) => setView(r, view.c, view.n * f);   // the left edge stays in place
+const toBases = (r, c) => { const n = mapW() / 11; setView(r, c - n / 2, n); };
+const zoomPiece = (r, n) => { const p = r.pieces[n - 1], w = (p.g1 - p.g0) * 1.04; setView(r, (p.g0 + p.g1 - w) / 2, w); };
+const minN = r => Math.min(r.C, mapW() / MAXW);
+const partText = (p, r) => `Reference ${fmt(p.r0 + 1)}..${fmt(p.r1)}${p.st ? ', reversed' : ''} · sequence ${fmt(p.q0 + 1)}..${fmt(p.q1)} · ${fmt(p.q1 - p.q0)} bp · ${pct(p.id)} identical`;
+const fits = (w, ...t) => t.find(x => x.length * 6.3 + 14 <= w) || '';
+function step1(d) {
+  const r = current(); if (!r || !r.variants.length) return;
+  const V = r.variants, i = sel >= 0 ? sel + d : d > 0 ? Math.max(0, V.findIndex(v => v.g >= view.c)) : V.filter(v => v.g < view.c).length - 1;
+  pick(r, mod(i, V.length));
+}
+function pick(r, i) {
+  sel = i; const v = r.variants[i];
+  steps(r);
+  $('info').innerHTML = `${describe(v, true).replace(/^./, c => c.toUpperCase())}` + [v.feat.join(', '), v.effect.join('; '), v.note].filter(Boolean).map(s => ' · ' + esc(s)).join('') +
+    (v.flags.length ? ` · <span class="warn">error-prone site (${v.flags.join(', ')}), check the reads</span>` : '') + ` · <span class="mute">file position ${fmt(r.toFile(v.q) + 1)}</span>`;
+  toBases(r, v.g + v.len / 2);
+}
+function bindMap(r) {
+  const el = $('map');
+  let d = null, moved = false;
+  const frac = e => (e.clientX - el.getBoundingClientRect().left - GUT) / mapW();
+  el.onwheel = e => {
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(r, Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .01)); }
+    else if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); setView(r, view.c + e.deltaX / mapW() * view.n, view.n); }
+  };
+  const strip = e => setView(r, frac(e) * r.C - view.n / 2, view.n);
+  el.onpointerdown = e => { if (e.button) return; moved = false; d = {x: e.clientX, c: view.c, strip: !!e.target.closest('[data-strip]')}; if (d.strip) { el.setPointerCapture(e.pointerId); strip(e); } };
+  el.onpointermove = e => {
+    if (!d) return;
+    if (d.strip) return strip(e);
+    const dx = e.clientX - d.x;
+    if (!moved && Math.abs(dx) > 3) { moved = true; el.setPointerCapture(e.pointerId); }
+    if (moved) setView(r, d.c - dx / mapW() * view.n, view.n);
+  };
+  el.onpointerup = el.onpointercancel = () => { if (d && d.strip) moved = true; d = null; };
+  el.onclick = e => {
+    if (moved) { moved = false; return; }
+    const v = e.target.closest('[data-v]'), p = e.target.closest('[data-p]');
+    if (v) pick(r, +v.dataset.v);
+    else if (p) { const q = r.pieces[p.dataset.p - 1]; $('info').textContent = partText(q, r); if (q.g1 - q.g0 < view.n * .95) zoomPiece(r, q.n); }
+  };
+  el.onkeydown = e => {
+    const k = {ArrowLeft: -.2, ArrowRight: .2}[e.key];
+    if (k) setView(r, view.c + k * view.n, view.n); else if (e.key === '+' || e.key === '=') zoom(r, .5); else if (e.key === '-') zoom(r, 2); else return;
+    e.preventDefault();
+  };
+}
+function unbindMap() { const el = $('map'); for (const k of ['onwheel', 'onpointerdown', 'onpointermove', 'onpointerup', 'onpointercancel', 'onclick', 'onkeydown']) el[k] = null; }
+const TRI = {S: 'var(--ts)', I: 'var(--ti)', D: 'var(--td)', N: 'var(--mute)'};
+const triangle = (x, y, k, hollow, big) => { const w = big ? 6 : 4, h = big ? 10 : 7; return `<path d="M${x} ${y}l${-w} ${-h}h${2 * w}Z" fill="${hollow ? 'var(--bg)' : TRI[k]}" stroke="${TRI[k]}" stroke-width="1.3" stroke-linejoin="round"/>`; };
+
+// Features share one band: long ones at the back, short ones on top; labels go where a feature is not covered.
+function featBand(items, x, X0, X1, y, h, maxLanes) {
+  const vis = items.map(f => ({f, a: Math.max(X0, x(f.a)), b: Math.min(X1, Math.max(x(f.b), x(f.a) + 2)), l0: x(f.a) >= X0 - .5, r0: x(f.b) <= X1 + .5})).filter(t => t.b > t.a);
+  vis.sort((p, q) => (q.f.b - q.f.a) - (p.f.b - p.f.a) || p.a - q.a);
+  const lane = [];
+  for (const t of vis) {
+    t.l = 0;
+    while (t.l < maxLanes - 1 && (lane[t.l] || []).some(o => o.a < t.b && o.b > t.a)) t.l++;
+    const L = lane[t.l] = lane[t.l] || [];
+    t.k = L.reduce((k, o) => o.a < t.b - .5 && o.b > t.a + .5 ? Math.max(k, o.k + 1) : k, 0);
+    L.push(t);
+  }
+  let s = '', txt = '';
+  for (const L of lane) L.forEach((t, i) => {
+    const pad = Math.min(t.k * 2, (h - 8) / 2), y0 = y + t.l * (h + 2) + pad, y1 = y + t.l * (h + 2) + h - pad, m = (y0 + y1) / 2, w = t.b - t.a, tip = Math.min(6, w / 2);
+    const R = t.f.d > 0 && t.r0 ? `H${t.b - tip}L${t.b} ${m}L${t.b - tip} ${y1}` : `H${t.b}V${y1}`, Lf = t.f.d < 0 && t.l0 ? `H${t.a + tip}L${t.a} ${m}L${t.a + tip} ${y0}` : `H${t.a}V${y0}`;
+    s += `<path d="M${t.a + (t.f.d < 0 && t.l0 ? tip : 0)} ${y0}${R}${Lf}Z" fill="var(--feat${t.k % 2 ? 2 : ''})" stroke="var(--featline)" stroke-width=".7"><title>${esc(t.f.tip.join(', '))}</title></path>`;
+    let best = null, at = t.a;
+    const over = L.slice(i + 1).filter(o => o.a < t.b && o.b > t.a).sort((p, q) => p.a - q.a);
+    for (const o of [...over, {a: t.b, b: t.b}]) { if (!best || o.a - at > best[1] - best[0]) best = [at, o.a]; at = Math.max(at, o.b); }
+    const room = best[1] - best[0] - 10, n = Math.floor(room / 6.1), nm = t.f.name.length <= n ? t.f.name : n >= 7 ? cut(t.f.name, n - 2) : '';
+    if (nm) txt += `<text x="${(best[0] + best[1]) / 2}" y="${m + 3.8}" text-anchor="middle" pointer-events="none">${esc(nm)}</text>`;
+  });
+  return s + txt;
+}
+
+function drawShell(ref, smp) {
+  const PW = mapW(), W = PW + GUT + 6, X0 = GUT, yR = 38, yS = 128, H = smp ? 152 : 58;
+  const box = (y, t) => `<rect x="${X0}" y="${y}" width="${PW}" height="14" rx="2" fill="none" stroke="var(--featline)" stroke-dasharray="3 3"/><text class="m" x="${X0 + PW / 2}" y="${y - 8}" text-anchor="middle">${t}</text>`;
+  let s = `<text class="m" x="0" y="${yR + 11}">ref</text>`;
+  {
+    const L = ref.seq.length, rs = PW / L, x = p => X0 + p * rs;
+    s += featBand(ref.features.flatMap(f => f.parts.map(([a, b]) => ({a, b, d: f.strand, name: f.name, tip: [`${f.name} (${f.type})`]}))), x, X0, X0 + PW, 0, 20, 1) +
+      ticks(L, Math.max(2, PW / 90)).map(t => `<path d="M${x(t)} ${yR}v-4" stroke="var(--featline)"/><text class="m" x="${x(t)}" y="${yR - 6}" text-anchor="${!t ? 'start' : x(t) > X0 + PW - 22 ? 'end' : 'middle'}">${fmt(t)}</text>`).join('') +
+      `<rect x="${X0}" y="${yR}" width="${PW}" height="12" fill="var(--ref)"/>`;
+  }
+  if (smp) s += `<text class="m" x="0" y="${yS + 11}">seq</text>` + box(yS, smp.r.error ? 'Alignment failed' : `No match of ${MIN_MEM} bp or longer to the reference`);
+  $('map').innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" style="width:${W}px">${s}</svg>`;
+}
+
+function drawMap(r) {
+  const PW = mapW(), W = PW + GUT + 6, X0 = GUT, X1 = GUT + PW, cw = PW / view.n, x = c => X0 + (c - view.c) * cw, bases = cw >= BASEW;
+  const va = Math.floor(view.c), vb = Math.min(r.C, Math.ceil(view.c + view.n)), rs = PW / Math.max(r.L, r.M), rx = p => X0 + p * rs;
+  const yR = 38, y1 = yR + 12, H = 268, yStrip = H - 8, yT = yStrip - 22, fh = bases ? 40 : 20, yF = yT - fh - 4, yB = yF - 19, yRow = yB - (bases ? 50 : 0), yM = yRow - 12;
+  let s = `<defs><clipPath id="cp"><rect x="${X0}" y="0" width="${PW}" height="${H}"/></clipPath></defs>`;
+  const lab = (y, t) => `<text class="m" x="0" y="${y}">${t}</text>`;
+  // Reference, always shown whole.
+  s += featBand(r.rf, rx, X0, rx(r.L), 0, 20, 1) + lab(yR + 10, 'ref');
+  s += ticks(r.L, Math.max(2, r.L * rs / 90)).map(t => `<path d="M${rx(t)} ${yR}v-4" stroke="var(--featline)"/><text class="m" x="${rx(t)}" y="${yR - 6}" text-anchor="${!t ? 'start' : rx(t) > X1 - 22 ? 'end' : 'middle'}">${fmt(t)}</text>`).join('');
+  s += `<rect x="${X0}" y="${yR}" width="${r.L * rs}" height="12" fill="var(--ref)"/>`;
+  for (const [a, b] of r.missing) if (b - a >= SV / 2) s += `<rect x="${rx(a)}" y="${yR}" width="${Math.max(1.5, (b - a) * rs)}" height="12" fill="var(--bg)" stroke="var(--ts)" stroke-dasharray="3 2"><title>Missing: ${fmt(a + 1)}..${fmt(b)} (${fmt(b - a)} bp)</title></rect><text x="${rx((a + b) / 2)}" y="${yR + 10}" text-anchor="middle" pointer-events="none">${fits((b - a) * rs, `${fmt(b - a)} bp missing`, 'missing')}</text>`;
+  // Ribbons from the reference to the visible part of the sequence.
+  const vis = r.pieces.filter(p => p.g1 > view.c && p.g0 < view.c + view.n);
+  let bar = '';
+  for (const p of vis) {
+    const a = Math.max(p.g0, va), b = Math.min(p.g1, vb), xa = Math.max(X0, x(a)), xb = Math.min(X1, x(b)), c = col(p.n), m = (y1 + yM) / 2;
+    let ra = rx(refEdge(r, p, a)), rb = rx(refEdge(r, p, b));
+    if (Math.abs(rb - ra) < 2) { const k = (ra + rb) / 2, e = p.st ? -1 : 1; ra = k - e; rb = k + e; }
+    const tip = `<title>${partText(p, r)}</title>`, rng = `${fmt(p.r0 + 1)}..${fmt(p.r1)}`;
+    s += `<path class="rib" data-p="${p.n}" fill="${c}" d="M${ra} ${y1}C${ra} ${m} ${xa} ${m} ${xa} ${yM}V${yB}H${xb}V${yM}C${xb} ${m} ${rb} ${m} ${rb} ${y1}Z">${tip}</path>`;
+    const w = xb - xa, t = Math.min(7, w / 2), L = p.st && a === p.g0 ? t : 0, R = !p.st && b === p.g1 ? t : 0;
+    bar += `<path data-p="${p.n}" fill="${c}" stroke="var(--bg)" stroke-width=".8" d="M${xa + L} ${yB}H${xb - R}L${xb} ${yB + 7}L${xb - R} ${yB + 14}H${xa + L}L${xa} ${yB + 7}Z${!L ? `M${xa} ${yB}h1v14h-1Z` : ''}${!R ? `M${xb} ${yB}h-1v14h1Z` : ''}">${tip}</path>`;
+    const lb = fits(w, p.st ? `${rng} reversed` : rng, rng);
+    if (lb) bar += `<text x="${(xa + xb) / 2}" y="${yB + 11}" text-anchor="middle" style="fill:#fff;font-weight:600;pointer-events:none">${lb}</text>`;
+  }
+  s += lab(yB + 11, bases ? '' : 'seq') + `<g clip-path="url(#cp)"><rect x="${x(0)}" y="${yB}" width="${r.C * cw}" height="14" fill="var(--bg)" stroke="var(--featline)" stroke-dasharray="3 2"/>${bar}`;
+  for (const [a, b] of r.novel) {
+    const xa = Math.max(X0, x(r.colQ[a])), xb = Math.min(X1, x(r.colQ[b - 1] + 1)), n = fmt(b - a);
+    if (xb > xa) s += `<rect x="${xa}" y="${yB}" width="${Math.max(1, xb - xa)}" height="14" fill="transparent"><title>Not in reference: ${fmt(a + 1)}..${fmt(b)} (${n} bp)</title></rect><text class="m" x="${(xa + xb) / 2}" y="${yB + 11}" text-anchor="middle" pointer-events="none">${fits(xb - xa, `${n} bp not in reference`, `${n} bp`)}</text>`;
+  }
+  if (r.lead && view.c < r.lead) s += `<rect x="${x(0)}" y="${bases ? yRow + 14 : yB}" width="${r.lead * cw}" height="${bases ? 34 : 14}" fill="var(--del)"><title>Missing: reference 1..${fmt(r.lead)}</title></rect>`;
+  if (cw >= 1.5) for (const v of r.variants) if (v.g < vb && v.g + v.len > va) s += `<rect x="${x(v.g)}" y="${bases ? yRow + 14 : yB}" width="${v.len * cw}" height="${bases ? 34 : 14}" fill="${bases ? `var(--${{S: 'sub', I: 'ins', D: 'del', N: 'sub'}[v.kind]})` : TRI[v.kind]}"/>`;
+  s += '</g>';
+  if (bases) {
+    const xs = []; let A = '', B = '', num = '', last = -99;
+    for (let c = va; c < vb; c++) {
+      const X = x(c) + cw / 2; if (X < X0 + 2 || X > X1 - 2) continue;
+      xs.push(X.toFixed(1)); A += r.A[c] === ' ' ? '\u00a0' : r.A[c]; B += r.B[c];
+    }
+    for (const p of vis) for (let c = Math.max(va, p.g0); c < Math.min(vb, p.g1); c++) {
+      if (r.A[c] === '-') continue;
+      const k = p.st ? refEdge(r, p, c) : refEdge(r, p, c) + 1, X = x(c) + cw / 2, first = c === p.g0;
+      if ((k % 10 === 0 || first) && X > X0 + 4 && X < X1 - 18 && X - last > 44) { num += `<text class="m" x="${X}" y="${yRow + 9}" text-anchor="middle">${fmt(k)}</text>`; last = X; }
+    }
+    last = -99;
+    for (let c = va; c < Math.min(vb, r.lead); c++) {
+      const X = x(c) + cw / 2;
+      if (((c + 1) % 10 === 0 || !c) && X < X1 - 18 && X - last > 44) { num += `<text class="m" x="${X}" y="${yRow + 9}" text-anchor="${X < X0 + 12 ? 'start' : 'middle'}">${fmt(c + 1)}</text>`; last = X; }
+    }
+    const row = (t, y) => `<text class="nt" x="${xs.join(' ')}" y="${y}" text-anchor="middle">${t}</text>`;
+    s += num + lab(yRow + 26, 'ref') + lab(yRow + 43, 'seq') + row(A, yRow + 26) + row(B, yRow + 43);
+    for (const p of r.pieces) if (p.g0 > view.c && p.g0 < view.c + view.n && p.c0 === 0) s += `<path d="M${x(p.g0)} ${yRow + 12}V${yB + 14}" stroke="var(--text)" stroke-dasharray="2 2"/>`;
+  }
+  // Error bars: everywhere an indel could equally well sit.
+  for (const v of r.variants) if (v.eqL + v.eqR && (v.eqL + v.eqR + v.len) * cw >= 9) for (const [a, b] of v.range) {
+    const xa = Math.max(X0, x(a)), xb = Math.min(X1, x(b)); if (xb <= xa) continue;
+    const c = TRI[v.kind], y = yM + 7.5, cap = (c0, X) => c0 >= view.c - .01 && c0 <= view.c + view.n + .01 ? `M${X} ${y - 3.5}v7` : '';
+    const g0 = v.g - v.eqL, g1 = v.g + v.len + v.eqR, m = r.pieces[0].g0;
+    s += `<path d="M${xa} ${y}H${xb}${a === g0 || (g0 < m && b === r.C) ? cap(a, xa) : ''}${b === g1 || (g1 > r.C && a === m) ? cap(b, xb) : ''}" stroke="${c}" stroke-width="1.5" fill="none"><title>${esc(describe(v))}: ${esc(v.note)}</title></path>`;
+    if (bases) s += `<rect x="${xa + .75}" y="${yRow + 14.75}" width="${Math.max(0, xb - xa - 1.5)}" height="32.5" fill="none" stroke="${c}" stroke-dasharray="3 2.500"/>`;
+  }
+  // Search hits.
+  hits.forEach((h, i) => {
+    const on = i === hit;
+    const refBox = (a, b) => { s += `<rect x="${rx(a) - 1}" y="${yR - 2}" width="${Math.max(3, (b - a) * rs + 2)}" height="16" rx="1.500" fill="var(--find)" fill-opacity="${on ? .55 : .3}" stroke="var(--find)"/>`; };
+    if (h.g0 === undefined) return refBox(h.r0, h.r1);
+    for (const p of r.pieces) { const a = Math.max(h.g0, p.g0), b = Math.min(h.g1, p.g1); if (a < b) { const [q, w] = [refEdge(r, p, a), refEdge(r, p, b)]; refBox(Math.min(q, w), Math.max(q, w)); } }
+    const xa = Math.max(X0, x(h.g0)), xb = Math.min(X1, x(h.g1)); if (xb < X0 || xa > X1) return;
+    s += `<rect x="${xa}" y="${bases ? yRow + 13 : yB - 3}" width="${Math.max(3, xb - xa)}" height="${bases ? 36 : 20}" rx="1.500" fill="var(--find)" fill-opacity="${on ? .3 : .15}" stroke="var(--find)" stroke-width="${on ? 2 : 1}" pointer-events="none"/>`;
+  });
+  r.variants.forEach((v, i) => {
+    const X = x(v.g + v.len / 2); if (X < X0 - 1 || X > X1 + 1) return;
+    s += `<g data-v="${i}" class="tri">${triangle(X, yM + 11, v.kind, v.flags.length, i === sel)}<title>${esc([describe(v), ...v.feat, ...v.effect, ...v.flags, ...(v.note ? [v.note] : [])].join(', '))}</title></g>`;
+  });
+  if (r.rot) {
+    const X = x(r.colQ[mod(-r.rot, r.M)]);
+    if (X >= X0 && X <= X1) s += `<path d="M${X} ${yM - 14}V${yB + 14}" stroke="var(--warn)" stroke-width="1.5"/><text x="${X + (X > X1 - 60 ? -4 : 4)}" y="${yM - 6}" text-anchor="${X > X1 - 60 ? 'end' : 'start'}" style="fill:var(--warn)">FASTA start<title>The FASTA record starts here; the sequence was rotated</title></text>`;
+  }
+  s += featBand(r.qf, x, X0, X1, yF, bases ? 12 : 20, bases ? 3 : 1);
+  // Ruler in sequence positions.
+  const st = r.M > 20 ? step(Math.max(1, 90 / cw)) : 5, q0 = r.qc[va], q1 = r.qc[vb];
+  for (let t = Math.ceil(q0 / st) * st; t <= q1; t += st) {
+    const X = t ? x(r.colQ[t - 1] + .5) : x(r.colQ[0]); if (X < X0 - 1 || X > X1 + 1) continue;
+    s += `<path d="M${X} ${yT - 1}v4" stroke="var(--featline)"/><text class="m" x="${X}" y="${yT + 13}" text-anchor="${X < X0 + 16 ? 'start' : X > X1 - 22 ? 'end' : 'middle'}">${fmt(t)}</text>`;
+  }
+  if (view.n < r.C - .5) {
+    const o = c => X0 + c / r.C * PW;
+    s += `<g data-strip="1" style="cursor:pointer"><rect x="${X0}" y="${yStrip - 6}" width="${PW}" height="14" fill="transparent"/><rect x="${X0}" y="${yStrip}" width="${PW}" height="4" fill="var(--feat)"/>` +
+      r.pieces.map(p => `<rect x="${o(p.g0)}" y="${yStrip}" width="${o(p.g1) - o(p.g0)}" height="4" fill="${col(p.n)}" opacity=".5"/>`).join('') +
+      `<rect x="${o(view.c) - 1}" y="${yStrip - 3}" width="${Math.max(4, view.n / r.C * PW + 2)}" height="10" rx="2" fill="none" stroke="var(--text)" stroke-width="1.4"/></g>`;
+  }
+  $('map').innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" style="width:${W}px">${s}</svg>`;
+  $('zoom').value = r.C > minN(r) ? 100 * Math.log(r.C / view.n) / Math.log(r.C / minN(r)) : 0;
+}
+
+// Inputs: each pad opens the file dialog, takes drops, and takes a paste while the pointer is over it.
+// Pasting anywhere else adds a target sequence (or the reference, if there is none yet).
+const pads = {refPad: ['fileR', true], seqPad: ['fileQ', false]};
+let over = null;
+for (const [id, [file, isRef]] of Object.entries(pads)) {
+  const p = $(id), f = $(file);
+  p.onclick = e => { if (e.target.closest('[data-open]')) f.click(); };
+  const sec = p.parentElement; sec.onpointerenter = () => { over = id; }; sec.onpointerleave = () => { over = null; };
+  f.onchange = () => { const x = [...f.files]; f.value = ''; if (x.length) addFiles(x, isRef); };
+}
+document.addEventListener('paste', e => {
+  const d = e.clipboardData;
+  if (!d || (e.target.matches && e.target.matches('input'))) return;
+  const key = document.querySelector('#refSec :focus-visible') ? 'refPad' : document.querySelector('#seqSec :focus-visible') ? 'seqPad' : null;
+  const isRef = (over || key || (theRef() ? 'seqPad' : 'refPad')) === 'refPad';
+  e.preventDefault();
+  if (d.files.length) addFiles([...d.files], isRef); else addText(d.getData('text/plain'), isRef);
+});
+const padAt = e => e.target.closest ? e.target.closest('.pad') : null;
+const dragging = (on, p) => { document.body.classList.toggle('dragging', on); for (const id in pads) $(id).classList.toggle('over', !!p && p.id === id); };
+window.addEventListener('dragover', e => { e.preventDefault(); const p = padAt(e); e.dataTransfer && (e.dataTransfer.dropEffect = p ? 'copy' : 'none'); dragging(true, p); });
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) dragging(false); });
+window.addEventListener('dragend', () => dragging(false));
+window.addEventListener('drop', e => {
+  e.preventDefault(); dragging(false);
+  const p = padAt(e), d = e.dataTransfer; if (!p) return;
+  if (d.files.length) addFiles([...d.files], pads[p.id][1]); else addText(d.getData('text/plain'), pads[p.id][1]);
+});
+$('minPart').onchange = e => {
+  const v = Math.round(+e.target.value); minPart = Math.min(500, Math.max(15, v || 20)); e.target.value = minPart;
+  samples.forEach(s => { s.done = null; align(s); }); render();
+};
+let ft;
+$('find').oninput = () => { clearTimeout(ft); ft = setTimeout(search, 120); };
+$('find').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); clearTimeout(ft); if (hit < 0) search(); goHit(e.shiftKey ? -1 : 1); }
+  if (e.key === 'Escape') { $('find').value = ''; $('info').textContent = ''; search(); }
+};
+$('hprev').onclick = () => goHit(-1); $('hnext').onclick = () => goHit(1);
+$('prev').onclick = () => step1(-1); $('next').onclick = () => step1(1);
+$('zoom').oninput = e => { const r = current(); if (r) setView(r, view.c, r.C * (minN(r) / r.C) ** (e.target.value / 100)); };
+let rt, lastW = innerWidth;
+window.addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(() => { const r = current(); if (r) setView(r, view.c, view.n); else if (theRef()) drawShell(theRef(), samples[cur]); }, 150); });
+render();
+if (window.parent !== window) {
+  // Embedded in a page: report the height, and take focus on hover so that pasting works right away.
+  const sendHeight = () => window.parent.postMessage({type: 'resize-iframe', height: Math.ceil(document.body.getBoundingClientRect().height)}, '*');
+  new ResizeObserver(sendHeight).observe(document.body);
+  window.addEventListener('message', e => { if (e.data && e.data.type === 'app-frame-expanded') sendHeight(); });   // the page is ready to listen
+  document.documentElement.addEventListener('pointerenter', () => { if (!document.hasFocus()) window.focus(); });
+}
+</script>
+</body>
+</html>
